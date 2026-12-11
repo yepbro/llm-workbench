@@ -7,19 +7,19 @@ import { isAllowedUrl, isProviderId, streamRequestSchema, validateStreamRequest 
 
 describe('validateStreamRequest', () => {
   const valid = {
-    provider: 'openai',
-    model: 'gpt-4o-mini',
+    provider: 'zai',
+    model: 'glm-5.3-flash',
     systemPrompt: 'Sys',
     userPrompt: 'Hi',
     apiKey: 'sk-test',
   }
 
-  it('accepts a well-formed OpenAI request', () => {
+  it('accepts a well-formed registry provider request', () => {
     const result = validateStreamRequest(valid)
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value.model).toBe('gpt-4o-mini')
-      expect(result.value.provider).toBe('openai')
+      expect(result.value.model).toBe('glm-5.3-flash')
+      expect(result.value.provider).toBe('zai')
       expect(result.value.temperature).toBe(0.7)
       expect(result.value.maxTokens).toBe(4096)
     }

@@ -7,7 +7,7 @@ Widespread releases are **cryptographically signed** git tags. The signing priva
 ## Cadence
 
 - Cut a release when a meaningful batch of features/fixes has landed on `main` (prefer focused PRs; do not farm commits).
-- After **v1.0.0**, prefer **minor** bumps (`1.x.0`) for user-visible batches; **patch** for fixes-only; **major** only for breaking vault/API/product surface changes.
+- After **v1.0.0**, prefer **minor** bumps (`1.x.0`) for user-visible batches; **patch** for fixes-only; **major** only for breaking key-model/API/product surface changes.
 - Keep shipping small PRs between cuts; the release is just the tagged snapshot + changelog section.
 
 ## Steps (maintainers)

@@ -44,23 +44,23 @@ describe('API stream validation boundary', () => {
     },
     {
       name: 'missing model',
-      body: { provider: 'openai', model: '  ', systemPrompt: '', userPrompt: 'hi' },
+      body: { provider: 'zai', model: '  ', systemPrompt: '', userPrompt: 'hi' },
       message: /model/i,
     },
     {
       name: 'non-string systemPrompt',
-      body: { provider: 'openai', model: 'gpt', systemPrompt: 1, userPrompt: 'hi' },
+      body: { provider: 'zai', model: 'gpt', systemPrompt: 1, userPrompt: 'hi' },
       message: /systemPrompt/i,
     },
     {
       name: 'non-string userPrompt',
-      body: { provider: 'openai', model: 'gpt', systemPrompt: '', userPrompt: null },
+      body: { provider: 'zai', model: 'gpt', systemPrompt: '', userPrompt: null },
       message: /userPrompt/i,
     },
     {
       name: 'non-string apiKey',
       body: {
-        provider: 'openai',
+        provider: 'zai',
         model: 'gpt',
         systemPrompt: '',
         userPrompt: 'hi',
@@ -93,7 +93,7 @@ describe('API stream validation boundary', () => {
     {
       name: 'non-finite temperature',
       body: {
-        provider: 'openai',
+        provider: 'zai',
         model: 'gpt',
         systemPrompt: '',
         userPrompt: 'hi',
@@ -104,7 +104,7 @@ describe('API stream validation boundary', () => {
     {
       name: 'non-finite maxTokens',
       body: {
-        provider: 'openai',
+        provider: 'zai',
         model: 'gpt',
         systemPrompt: '',
         userPrompt: 'hi',

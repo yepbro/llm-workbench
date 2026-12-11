@@ -43,7 +43,7 @@ body:
         - Compare (prompts, variables, parallel runs)
         - Metrics (charts, timeline, comparison table)
         - History (past runs, reload)
-        - Settings (vault, API keys, providers)
+        - Settings (local endpoints, air-gapped mode, providers)
         - Navigation / layout / mobile menu
         - Code exporter
         - Other
@@ -88,9 +88,9 @@ body:
       label: Steps to reproduce
       description: Numbered steps so we can reproduce the issue locally.
       placeholder: |
-        1. Go to Settings and unlock the vault
-        2. Add a Groq API key
-        3. Select GPT-OSS 120B on Compare
+        1. Add your provider key to .env and restart the dev server
+        2. Select a provider and model on Compare
+        3. Enter a simple user prompt
         4. Click Run All
         5. See error: ...
     validations:

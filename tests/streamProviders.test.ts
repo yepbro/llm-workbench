@@ -5,80 +5,65 @@ import { describe, expect, it } from 'vitest'
 import { buildProviderRequest, extractTextChunk } from '../app/lib/streamProviders'
 
 describe('streamProviders', () => {
-  it('builds OpenAI request with temperature and max_tokens', () => {
+  it('builds a registry openai-compatible request with sampling defaults', () => {
     const req = buildProviderRequest({
-      provider: 'openai',
-      model: 'gpt-4o-mini',
+      provider: 'zai',
+      model: 'glm-5.3-flash',
       systemPrompt: 'Sys',
       userPrompt: 'Hi',
-      apiKey: 'sk-test',
+      apiKey: 'zai-key',
       temperature: 0.2,
       maxTokens: 256,
     })
 
-    expect(req.url).toBe('https://api.openai.com/v1/chat/completions')
-    expect(req.headers.Authorization).toBe('Bearer sk-test')
+    expect(req.url).toBe('https://api.z.ai/api/coding/paas/v4/chat/completions')
+    expect(req.headers.Authorization).toBe('Bearer zai-key')
     expect(req.format).toBe('sse')
     expect(JSON.parse(req.body)).toMatchObject({
+      model: 'glm-5.3-flash',
       temperature: 0.2,
       max_tokens: 256,
       stream: true,
     })
   })
 
-  it('builds Anthropic request with browser access header and sampling', () => {
+  it('applies registry extraHeaders and session header (OpenCode Go)', () => {
     const req = buildProviderRequest({
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-20250514',
+      provider: 'opencodego',
+      model: 'glm-5.3-flash',
       systemPrompt: 'Sys',
       userPrompt: 'Hi',
-      apiKey: 'sk-ant-test',
-      temperature: 0.5,
-      maxTokens: 1024,
+      apiKey: 'go-key',
+      sessionId: 'run-123',
     })
 
-    expect(req.url).toContain('anthropic.com')
-    expect(req.headers['anthropic-dangerous-direct-browser-access']).toBe('true')
-    expect(JSON.parse(req.body)).toMatchObject({
-      temperature: 0.5,
-      max_tokens: 1024,
-    })
+    expect(req.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions')
+    expect(req.headers['User-Agent']).toBe('llm-workbench/1.0')
+    expect(req.headers['x-opencode-session']).toBe('run-123')
   })
 
-  it('builds Groq request', () => {
+  it('omits the session header when no session id is given', () => {
     const req = buildProviderRequest({
-      provider: 'groq',
-      model: 'openai/gpt-oss-120b',
+      provider: 'opencodego',
+      model: 'glm-5.3-flash',
       systemPrompt: 'Sys',
       userPrompt: 'Hi',
-      apiKey: 'gsk-test',
+      apiKey: 'go-key',
     })
-
-    expect(req.url).toContain('groq.com')
-    expect(req.format).toBe('sse')
-    expect(JSON.parse(req.body)).toMatchObject({
-      temperature: 0.7,
-      max_tokens: 4096,
-    })
+    expect(req.headers['x-opencode-session']).toBeUndefined()
   })
 
-  it('builds Gemini request with generationConfig', () => {
+  it('falls back to the LM Studio placeholder key for keyless local providers', () => {
     const req = buildProviderRequest({
-      provider: 'gemini',
-      model: 'gemini-3.6-flash',
+      provider: 'lmstudio',
+      model: 'local-model',
       systemPrompt: 'Sys',
       userPrompt: 'Hi',
-      apiKey: 'AIza-test',
-      temperature: 0.1,
-      maxTokens: 512,
+      lmStudioUrl: 'http://127.0.0.1:1234',
     })
 
-    expect(req.url).toContain('generativelanguage.googleapis.com')
-    expect(req.url).toContain('key=AIza-test')
-    expect(JSON.parse(req.body).generationConfig).toEqual({
-      temperature: 0.1,
-      maxOutputTokens: 512,
-    })
+    expect(req.url).toBe('http://127.0.0.1:1234/v1/chat/completions')
+    expect(req.headers.Authorization).toBe('Bearer YOUR_API_KEY_HERE')
   })
 
   it('builds Ollama NDJSON request with options', () => {
@@ -100,47 +85,46 @@ describe('streamProviders', () => {
     })
   })
 
-  it('attaches provider-specific MCP tools', () => {
+  it('attaches openai-style MCP tools to compatible providers', () => {
     const tools = [{ name: 'lookup', description: 'Look up', inputSchema: { type: 'object' } }]
-    const openai = JSON.parse(buildProviderRequest({
-      provider: 'openai',
-      model: 'gpt-4o-mini',
+    const body = JSON.parse(buildProviderRequest({
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3-flash',
       systemPrompt: 'Sys',
       userPrompt: 'Hi',
       apiKey: 'sk',
       mcpTools: tools,
     }).body)
-    expect(openai.tools[0].function.name).toBe('lookup')
-
-    const anthropic = JSON.parse(buildProviderRequest({
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-20250514',
-      systemPrompt: 'Sys',
-      userPrompt: 'Hi',
-      apiKey: 'sk',
-      mcpTools: tools,
-    }).body)
-    expect(anthropic.tools[0].name).toBe('lookup')
+    expect(body.tools[0].function.name).toBe('lookup')
   })
 
-  it('extracts chunks per provider', () => {
-    expect(extractTextChunk({
-      choices: [{ delta: { content: 'hello' } }],
-    }, 'openai')).toBe('hello')
+  it('throws for unknown providers', () => {
+    expect(() => buildProviderRequest({
+      provider: 'nope' as 'zai',
+      model: 'm',
+      systemPrompt: 'Sys',
+      userPrompt: 'Hi',
+    })).toThrow(/Unknown provider/)
+  })
 
-    expect(extractTextChunk({
-      type: 'content_block_delta',
-      delta: { text: 'hi' },
-    }, 'anthropic')).toBe('hi')
+  it('extracts openai-compatible delta content', () => {
+    expect(extractTextChunk({ choices: [{ delta: { content: 'Hi' } }] }, 'zai')).toBe('Hi')
+    expect(extractTextChunk({}, 'zai')).toBe('')
+  })
 
-    expect(extractTextChunk({
-      message: { content: 'local' },
-    }, 'ollama')).toBe('local')
-
-    expect(JSON.parse(extractTextChunk({
-      choices: [{ delta: { tool_calls: [{ function: { name: 'lookup', arguments: '{}' } }] } }],
-    }, 'openai'))).toMatchObject({
-      tool_calls: [{ function: { name: 'lookup' } }],
+  it('serializes openai-style tool calls from stream deltas', () => {
+    const chunk = extractTextChunk(
+      { choices: [{ delta: { tool_calls: [{ function: { name: 'lookup', arguments: '{"q":1}' } }] } }] },
+      'zai',
+    )
+    expect(JSON.parse(chunk)).toEqual({
+      tool_calls: [{ function: { name: 'lookup', arguments: '{"q":1}' } }],
     })
+  })
+
+  it('extracts ollama message content', () => {
+    expect(extractTextChunk({ message: { content: 'Hey' } }, 'ollama')).toBe('Hey')
+    expect(extractTextChunk({ response: 'Legacy' }, 'ollama')).toBe('Legacy')
+    expect(extractTextChunk({}, 'ollama')).toBe('')
   })
 })

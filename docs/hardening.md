@@ -7,7 +7,7 @@ Hardening mechanisms used so defects are less likely to become security issues.
 | Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` | `nuxt.config.ts` (`app.head` + Nitro `routeRules`) |
 | Input allowlist (Valibot) | `app/lib/validateStreamRequest.ts`, `app/lib/schemas/` |
 | Secret redaction in logs | `app/lib/logger.ts` |
-| Vault AES-256-GCM + PBKDF2 | `app/lib/crypto.ts` |
+| Keys outside the browser | `.env` → `__PROVIDER_KEYS__` build-time define (`nuxt.config.ts`) |
 | TypeScript + ESLint in CI | `npm run typecheck`, `npm run lint` |
 | CodeQL | GitHub default setup (Settings → Code security). Do not add `.github/workflows/codeql.yml` while default setup is on — SARIF upload is rejected. |
 | OpenSSF Scorecard | `.github/workflows/scorecard.yml` |

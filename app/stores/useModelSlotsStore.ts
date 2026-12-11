@@ -2,23 +2,25 @@
 // SPDX-License-Identifier: MIT
 
 import { defineStore } from 'pinia'
-import type { ProviderId, SelectedModel } from '~/types/llm'
-import { migrateModelId } from '~/lib/providerModels'
+import type { SelectedModel } from '~/types/llm'
+import { getProvider } from '~/config/providers'
 import { isCloudProvider } from '~/lib/localDiscovery'
 import { PROVIDER_PERSIST_KEYS } from '~/lib/providerPersist'
 
 const DEFAULT_SLOTS: SelectedModel[] = [
-  { slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' },
+  { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' },
   { slotId: 'slot-2', provider: 'ollama', modelId: 'llama3.2' },
 ]
 
 export const useModelSlotsStore = defineStore('provider-slots', {
   state: () => ({
-    selectedModels: DEFAULT_SLOTS as SelectedModel[],
+    // Fresh copies: the constant array must never be shared between store
+    // instances (in-place slot mutations would leak across them).
+    selectedModels: DEFAULT_SLOTS.map(s => ({ ...s })) as SelectedModel[],
   }),
 
   actions: {
-    updateSlot(slotId: string, provider: ProviderId, modelId: string) {
+    updateSlot(slotId: string, provider: SelectedModel['provider'], modelId: string) {
       const slot = this.selectedModels.find(s => s.slotId === slotId)
       if (slot) {
         slot.provider = provider
@@ -28,7 +30,8 @@ export const useModelSlotsStore = defineStore('provider-slots', {
 
     addSlot(options?: { airGapped?: boolean, ollamaModelId?: string }) {
       if (this.selectedModels.length >= 4) return
-      const id = `slot-${Date.now()}`
+      // Date.now() alone collides when slots are added within the same ms.
+      const id = `slot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       if (options?.airGapped) {
         this.selectedModels.push({
           slotId: id,
@@ -37,7 +40,7 @@ export const useModelSlotsStore = defineStore('provider-slots', {
         })
         return
       }
-      this.selectedModels.push({ slotId: id, provider: 'openai', modelId: 'gpt-4o-mini' })
+      this.selectedModels.push({ slotId: id, provider: 'zai', modelId: 'glm-5.3-flash' })
     },
 
     removeSlot(slotId: string) {
@@ -54,10 +57,34 @@ export const useModelSlotsStore = defineStore('provider-slots', {
       }
     },
 
-    migrateDeprecatedModels() {
-      for (const slot of this.selectedModels) {
-        slot.modelId = migrateModelId(slot.modelId)
+    /**
+     * Drop persisted provider/model pairs that no longer exist in the registry
+     * (removed providers, retired model ids, malformed entries). No renaming
+     * migration: unknown slots reset to the defaults.
+     */
+    sanitizeSlots() {
+      const wellFormed = this.selectedModels
+        .filter(s => !!s && typeof s === 'object'
+          && typeof s.slotId === 'string'
+          && typeof s.provider === 'string'
+          && typeof s.modelId === 'string')
+        .slice(0, 4)
+
+      for (const slot of wellFormed) {
+        const cfg = getProvider(slot.provider)
+        const valid = !!cfg
+          && (cfg.localDiscovery || cfg.models.some(m => m.id === slot.modelId))
+        if (!valid) {
+          const fallback = DEFAULT_SLOTS[0]!
+          slot.provider = fallback.provider
+          slot.modelId = fallback.modelId
+        }
       }
+
+      if (!wellFormed.length) {
+        wellFormed.push({ ...DEFAULT_SLOTS[0]! })
+      }
+      this.selectedModels = wellFormed
     },
   },
 

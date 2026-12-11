@@ -1,15 +1,10 @@
 // Copyright (c) 2026 llm-workbench contributors
 // SPDX-License-Identifier: MIT
 
-export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'groq' | 'ollama' | 'lmstudio'
+import type { ModelConfig, ProviderId } from '~/config/providers'
 
-export interface ProviderModel {
-  id: string
-  label: string
-  provider: ProviderId
-  inputCostPer1M: number
-  outputCostPer1M: number
-}
+/** Provider and model shapes are derived from the local registry (app/config/providers.ts). */
+export type { ModelConfig as ProviderModel, ProviderId }
 
 export interface SelectedModel {
   slotId: string
@@ -197,6 +192,11 @@ export interface StreamRequest {
   temperature?: number
   /** Max output tokens. Anthropic requires this; others map to provider equivalents. */
   maxTokens?: number
+  /**
+   * Stable per-conversation session id. Sent as the provider's `sessionHeader`
+   * (e.g. OpenCode Go `x-opencode-session`) when the registry defines one.
+   */
+  sessionId?: string
   /** MCP tools converted per provider in buildProviderRequest. */
   mcpTools?: Array<{
     name: string

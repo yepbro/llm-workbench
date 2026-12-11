@@ -20,7 +20,7 @@ import {
 } from '~/lib/judge'
 import { injectToolsIntoSystemPrompt } from '~/lib/mcp/signatures'
 import { buildToolFollowUpMessages, flattenMessagesForLegacyPrompt } from '~/lib/toolCall'
-import { PROVIDER_MODELS } from '~/lib/providerModels'
+import { findModel } from '~/config/providers'
 import { buildMetrics, createInitialMetrics } from '~/lib/streamMetrics'
 import { interpolateVariables } from '~/lib/variables'
 import type { JudgeAggregate, JudgeResult, ModelResponse, PromptVariables } from '~/types/llm'
@@ -39,6 +39,21 @@ export function useCompareRunner() {
   const bulkCancelled = ref(false)
   const bulkJudgeAggregates = ref<JudgeAggregate[]>([])
 
+  /** Stable ids for providers that track conversations (e.g. OpenCode Go). */
+  const sessionIds = new Map<string, string>()
+  function createSessionId(): string {
+    return `run-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  }
+  function sessionIdFor(slotId: string, explicit?: string): string {
+    if (explicit) return explicit
+    let id = sessionIds.get(slotId)
+    if (!id) {
+      id = createSessionId()
+      sessionIds.set(slotId, id)
+    }
+    return id
+  }
+
   const canRun = computed(() =>
     providerStore.selectedModels.every(s => providerStore.isProviderConfigured(s.provider)),
   )
@@ -50,7 +65,7 @@ export function useCompareRunner() {
   }
 
   function createEmptyResponse(slotId: string, provider: ModelResponse['provider'], modelId: string): ModelResponse {
-    const model = PROVIDER_MODELS.find(m => m.id === modelId)
+    const model = findModel(modelId, provider)
     const inputText = promptStore.interpolatedSystemPrompt + promptStore.interpolatedUserPrompt
     const inputTokens = estimateTokens(inputText)
 
@@ -71,6 +86,7 @@ export function useCompareRunner() {
       onUpdate?: (partial: Partial<ModelResponse> & { content?: string }) => void
       updateStore?: boolean
       includeMcpTools?: boolean
+      sessionId?: string
     },
   ): Promise<{ content: string, status: ModelResponse['status'], latencyMs: number, error?: string, costUsd: number }> {
     const controller = new AbortController()
@@ -87,7 +103,7 @@ export function useCompareRunner() {
     const inputTokens = estimateTokens(promptsWithTools.systemPrompt + promptsWithTools.userPrompt)
     const baseMetrics = createInitialMetrics(
       inputTokens,
-      calculateCost(PROVIDER_MODELS.find(m => m.id === slot.modelId), inputTokens, 0),
+      calculateCost(findModel(slot.modelId, slot.provider), inputTokens, 0),
     )
 
     if (options?.updateStore !== false) {
@@ -103,6 +119,7 @@ export function useCompareRunner() {
         apiKey: providerStore.getApiKey(slot.provider),
         ollamaUrl: providerStore.ollamaUrl,
         lmStudioUrl: providerStore.lmStudioUrl,
+        sessionId: sessionIdFor(slot.slotId, options?.sessionId),
         temperature: promptStore.generation.temperature,
         maxTokens: promptStore.generation.maxTokens,
         mcpTools: mcpTools.length ? mcpTools : undefined,
@@ -110,7 +127,7 @@ export function useCompareRunner() {
       {
         onChunk: (text) => {
           content += text
-          const model = PROVIDER_MODELS.find(m => m.id === slot.modelId)
+          const model = findModel(slot.modelId, slot.provider)
           const outputTokens = estimateTokens(content)
           const metrics = buildMetrics(baseMetrics, {
             outputTokens,
@@ -134,7 +151,7 @@ export function useCompareRunner() {
         },
         onDone: () => {
           status = 'done'
-          const model = PROVIDER_MODELS.find(m => m.id === slot.modelId)
+          const model = findModel(slot.modelId, slot.provider)
           const outputTokens = estimateTokens(content)
           const metrics = buildMetrics(baseMetrics, {
             outputTokens,
@@ -178,7 +195,7 @@ export function useCompareRunner() {
       }
     }
 
-    const model = PROVIDER_MODELS.find(m => m.id === slot.modelId)
+    const model = findModel(slot.modelId, slot.provider)
     const outputTokens = estimateTokens(content)
     const costUsd = calculateCost(model, inputTokens, outputTokens)
 
@@ -316,7 +333,7 @@ export function useCompareRunner() {
     }
 
     await Promise.allSettled(
-      providerStore.selectedModels.map(slot => runSlotStream(slot, prompts)),
+      providerStore.selectedModels.map(slot => runSlotStream(slot, prompts, { sessionId: createSessionId() })),
     )
 
     promptStore.setResponses(markInFlightAsCancelled(promptStore.responses))
@@ -452,7 +469,7 @@ export function useCompareRunner() {
 
       const modelResults = await Promise.all(
         providerStore.selectedModels.map(async (slot): Promise<BulkModelResult> => {
-          const model = PROVIDER_MODELS.find(m => m.id === slot.modelId)
+          const model = findModel(slot.modelId, slot.provider)
           const result = await runSlotStream(slot, prompts, { updateStore: false })
           const aborted = bulkCancelled.value || result.status === 'cancelled' || result.status === 'streaming' || result.status === 'idle'
           return {

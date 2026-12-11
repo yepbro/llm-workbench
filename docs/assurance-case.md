@@ -6,8 +6,8 @@ This document argues that the security expectations in [SECURITY.md](../SECURITY
 
 **Users can expect:**
 
-- Provider API keys are encrypted in the browser with AES-256-GCM before `localStorage`. The derived CryptoKey is not written to `localStorage`.
-- The master password is never persisted in plaintext; the verifier uses a per-vault salt.
+- Provider API keys never enter git, the browser UI, or exported snippets; they are injected from a gitignored `.env` at build time and referenced by environment-variable name everywhere else.
+- No master password exists; there is no browser-side credential storage to attack.
 - `/api/stream` (dev/Docker/Node) rejects non-allowlisted bodies via Valibot (`app/lib/validateStreamRequest.ts`).
 - Exported code snippets never embed stored API keys (environment-variable placeholders only).
 - Structured logs redact secret-shaped fields; `StreamError` does not serialize raw `cause` objects.
@@ -24,8 +24,8 @@ This document argues that the security expectations in [SECURITY.md](../SECURITY
 
 | Threat | Mitigation |
 | --- | --- |
-| Keys stolen from disk/`localStorage` | AES-256-GCM ciphertext; session-only CryptoKey; cold start requires master password |
-| XSS reading the vault | SPA hardening (CSP, `X-Content-Type-Options`, no `innerHTML` of untrusted model output as HTML); Vue text interpolation by default |
+| Keys stolen from the machine/disk | Keys live only in the gitignored `.env` and locally built bundles; nothing is persisted in the browser |
+| XSS reaching key material | SPA hardening (CSP, `X-Content-Type-Options`, no `innerHTML` of untrusted model output as HTML); Vue text interpolation by default. Keys sit in the bundle, so XSS containment is CSP-first |
 | Malformed `/api/stream` body | Allowlist schema; 400 on failure; logs omit `apiKey` |
 | Secret leakage in logs / exporters | Logger redaction; exporters use env placeholders |
 | MITM of provider traffic | HTTPS to providers; platform TLS certificate verification |
@@ -34,14 +34,14 @@ This document argues that the security expectations in [SECURITY.md](../SECURITY
 
 ## Trust boundaries
 
-Documented in [architecture.md](architecture.md): browser vault ↔ this app ↔ LLM providers / loopback Ollama ↔ GitHub distribution.
+Documented in [architecture.md](architecture.md): browser SPA ↔ this app ↔ LLM providers / loopback Ollama ↔ distribution (git repo / static hosting / Docker).
 
 ## Secure design principles applied
 
-- **Fail-safe defaults:** empty vault, no keys in the repo, stream handler denies invalid input.
+- **Fail-safe defaults:** no keys in the repo (`.env` gitignored), empty key map when unset, stream handler denies invalid input.
 - **Complete mediation:** every `/api/stream` body goes through `validateStreamRequest` before `fetch`.
 - **Least privilege:** GitHub Actions default to `contents: read`; write only on jobs that publish Pages or badges.
-- **Economy of mechanism:** Web Crypto only; versioned vault payload (`v: 1`) rather than a custom protocol.
+- **Economy of mechanism:** no custom crypto at all — keys are build-time configuration, not a protocol.
 - **Psychological acceptability:** local-first; users keep keys on their machine.
 
 ## Common implementation weaknesses countered

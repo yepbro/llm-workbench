@@ -73,7 +73,7 @@ npm run test:e2e:smoke
 ```
 
 - Workflow: `.github/workflows/smoke-e2e.yml` (nightly + `workflow_dispatch` + path-filtered PRs) uses `continue-on-error: true`.
-- Covers Compare home, Settings vault copy, and History empty state on `.output/public`.
+- Covers Compare home, Settings endpoints copy, and History empty state on `.output/public`.
 - Provider / local LLM hosts are aborted in the browser so the smoke never makes live model calls.
 
 ## Commit style (Conventional Commits)

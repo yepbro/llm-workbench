@@ -63,9 +63,8 @@ describe('pages/index compare run path', () => {
 
     const providerStore = useProviderStore()
     providerStore.selectedModels = [
-      { slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' },
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' },
     ]
-    providerStore.setApiKey('openai', 'sk-test')
 
     const wrapper = mount(IndexPage, {
       global: {
@@ -77,12 +76,14 @@ describe('pages/index compare run path', () => {
     return { wrapper, promptStore: usePromptStore(), providerStore }
   }
 
-  it('renders compare heading and disabled run without keys', async () => {
+  it('disables run when a local provider endpoint is empty', async () => {
     const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn })
     setActivePinia(pinia)
-    useProviderStore().selectedModels = [
-      { slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' },
+    const providerStore = useProviderStore()
+    providerStore.selectedModels = [
+      { slotId: 'slot-1', provider: 'ollama', modelId: 'llama3.2' },
     ]
+    providerStore.ollamaUrl = ''
 
     const wrapper = mount(IndexPage, {
       global: { plugins: [pinia], stubs: uiStubs },
@@ -118,7 +119,7 @@ describe('pages/index compare run path', () => {
 
   it('records stream errors on the response', async () => {
     streamCompletion.mockImplementation(async (_req, handlers) => {
-      handlers.onError(new StreamError({ message: 'boom', code: 'unknown', provider: 'openai' }))
+      handlers.onError(new StreamError({ message: 'boom', code: 'unknown', provider: 'zai' }))
     })
 
     const { wrapper, promptStore } = mountPage()
@@ -142,11 +143,11 @@ describe('pages/index compare run path', () => {
 
     expect(wrapper.text()).toContain('Git-friendly Markdown')
     expect(wrapper.text()).toContain('temperature: 0.4')
-    expect(wrapper.text()).toContain('gpt-4o-mini')
+    expect(wrapper.text()).toContain('glm-5.3-flash')
     expect(wrapper.text()).not.toContain('sk-test')
 
     const imported = `---
-model: gpt-4o
+model: glm-5.3-flash
 provider: openai
 temperature: 0.9
 variables:
@@ -168,7 +169,7 @@ user from file
     expect(promptStore.systemPrompt).toBe('sys from file')
     expect(promptStore.userPrompt).toBe('user from file')
     expect(promptStore.generation.temperature).toBe(0.9)
-    expect(providerStore.selectedModels[0]?.modelId).toBe('gpt-4o')
+    expect(providerStore.selectedModels[0]?.modelId).toBe('glm-5.3-flash')
   })
 
   it('opens the prompt diff dialog', async () => {

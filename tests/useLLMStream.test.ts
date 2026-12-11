@@ -10,8 +10,8 @@ import { useProviderStore } from '../app/stores/useProviderStore'
 import type { StreamRequest } from '../app/types/llm'
 
 const request: StreamRequest = {
-  provider: 'openai',
-  model: 'gpt-4o-mini',
+  provider: 'zai',
+  model: 'glm-5.3-flash',
   systemPrompt: 'Sys',
   userPrompt: 'Hi',
   apiKey: 'sk-test',

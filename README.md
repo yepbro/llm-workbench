@@ -31,20 +31,20 @@ Track latency, TTFT, tokens, and cost. Toggle between **Latest run** and **Histo
 
 Browse previous comparisons and reload any run back into the workbench.
 
-### Settings — encrypted vault and API keys
+### Settings — local endpoints and MCP servers
 
-![Settings page with encrypted vault and provider API keys](docs/screenshots/settings.png)
+![Settings page with provider endpoints and MCP servers](docs/screenshots/settings.png)
 
-Store API keys locally with AES-256-GCM encryption and an optional master password vault.
+Local provider endpoints (Ollama, LM Studio), air-gapped mode, and the stream proxy URL.
 
 ## Features
 
-- **Multi-provider support** — OpenAI, Anthropic, Google Gemini, Groq, and local Ollama
+- **Local provider registry** — providers and models live in one committed file (`app/config/providers.ts`): Z.AI (GLM Coding Plan), OpenCode Go, OpenRouter, Ollama, and LM Studio; adding a provider is a ~10-line entry
+- **Local-first API keys** — keys come from `.env` at build time (gitignored); nothing is entered in the UI
 - **Parallel execution** — Compare up to 4 models side-by-side in a responsive grid
 - **Variable engine** — Use `{{variable_name}}` syntax with auto-generated input fields
 - **Real-time metrics** — Latency, TTFT, token counts, and estimated cost per model
 - **Metrics dashboard** — Bar charts, latency timeline, and detailed comparison table
-- **Local-first API keys** — Encrypted with AES-256-GCM + master password before localStorage
 - **Code exporter** — Fetch, official TypeScript SDKs, Vercel AI SDK, LangChain, cURL, and PHP (env placeholders only)
 - **`.prompt` files** — Export and import Git-friendly Markdown with YAML frontmatter (no API keys)
 - **Prompt version diff** — Highlight drift between the editor and a saved or history version
@@ -81,12 +81,14 @@ Open [http://localhost:3000](http://localhost:3000).
 | `PORT` | `3000` (Compose) | Listen port for the Nitro server in Docker. Documented commented in `.env.example`; Compose/Dockerfile set it. |
 | `NODE_ENV` | _(unset locally)_ | Docker sets `production`. Leave unset for `npm run dev`. |
 | `NUXT_PUBLIC_SENTRY_DSN` | _(empty)_ | Optional. Sentry DSN for production browser and Nitro server error tracking. Leave empty to disable remote tracking. |
-| `OPENAI_API_KEY` | _(empty)_ | Optional. Used by exporter snippets / local tooling. Get a key at [platform.openai.com](https://platform.openai.com/api-keys). |
-| `ANTHROPIC_API_KEY` | _(empty)_ | Optional. Same as above for Anthropic ([console.anthropic.com](https://console.anthropic.com/settings/keys)). |
-| `GEMINI_API_KEY` | _(empty)_ | Optional. Same as above for Google Gemini ([aistudio.google.com](https://aistudio.google.com/apikey)). |
-| `GROQ_API_KEY` | _(empty)_ | Optional. Same as above for Groq ([console.groq.com](https://console.groq.com/keys)). |
+| `ZAI_API_KEY` | _(empty)_ | Z.AI GLM Coding Plan key ([z.ai](https://z.ai)). Coding-plan keys are separate from the standard model API keys. |
+| `OPENCODE_API_KEY` | _(empty)_ | OpenCode Go personal API key ([opencode.ai/console](https://opencode.ai/console)). |
+| `OPENROUTER_API_KEY` | _(empty)_ | OpenRouter key ([openrouter.ai/keys](https://openrouter.ai/keys)). |
 
-The browser **Settings vault** is the primary place for API keys. Leave the provider env vars empty for a normal local run; `npm run dev` does not require them.
+Provider keys are baked into the client bundle at build time from `.env`
+(gitignored). This is intentional for a local-first personal tool: never
+publish a build made with real keys. Local providers (Ollama, LM Studio)
+need no keys.
 ### Docker (one command)
 
 Copy env defaults (provider keys stay empty — not required for boot):
@@ -118,13 +120,20 @@ CI also gates a clean-machine install via the `fresh` job (`npm run verify:fresh
 
 ### Configure providers
 
-1. Go to **Settings** and create an encrypted vault with a master password
-2. Unlock the vault and add your API keys (or Ollama URL for local models)
-3. Select models on the **Compare** page
+1. Add your API keys to `.env` (`ZAI_API_KEY`, `OPENCODE_API_KEY`, `OPENROUTER_API_KEY`)
+2. Restart `npm run dev` (or rebuild) so the keys are baked into the bundle
+3. Pick providers/models on the **Compare** page — the list comes from `app/config/providers.ts`
 4. Write your prompt with optional `{{variables}}`
 5. Click **Run All**
 
+To add a provider or model, append an entry to `app/config/providers.ts`
+(base URL, auth kind, env key, models with costs). The Compare selector,
+stream request builder, validator, cost calculator, and code exporters all
+derive from that list — no other edits needed.
+
 > **Ollama tip:** Install [Ollama](https://ollama.com) and run `ollama pull llama3.2` — no API key needed. On Compare, use **Refresh Ollama** to load models from `{OLLAMA_URL}/api/tags` (falls back to the built-in list if the daemon is unreachable). For browser access, set `OLLAMA_ORIGINS=*` if required.
+
+> **OpenCode Go tip:** the workbench sends a stable `x-opencode-session` header per run and an identifying `User-Agent`, as required by OpenCode Go. The header travels on every path; the identifying `User-Agent` is guaranteed on the dev/proxy path (browsers override it on direct `fetch`).
 
 ## Streaming architecture
 
@@ -132,7 +141,7 @@ The app is a **static SPA** (`ssr: false`) designed to run on GitHub Pages witho
 
 | Environment | How streaming works |
 | :--- | :--- |
-| **Production** (GitHub Pages) | Calls LLM provider APIs **directly from the browser** |
+| **Production** (static hosting) | Calls LLM provider APIs **directly from the browser** |
 | **Local dev** (`npm run dev`) | Uses the Nitro proxy at `/api/stream` (all providers, no CORS issues) |
 | **Custom proxy** (optional) | Set **Stream proxy URL** in Settings to forward requests to your own server |
 
@@ -140,11 +149,11 @@ The app is a **static SPA** (`ssr: false`) designed to run on GitHub Pages witho
 
 | Provider | Browser support |
 | :--- | :--- |
-| **Groq** | Works out of the box |
-| **Gemini** | Works — restrict your API key by HTTP referrer (e.g. `https://ale94lko.github.io/*`) in [Google AI Studio](https://aistudio.google.com/apikey) |
-| **Anthropic** | Works with direct browser access header |
-| **OpenAI** | May be blocked by CORS — use local dev, Groq/Gemini, or a stream proxy |
+| **OpenRouter** | Works out of the box |
+| **Z.AI** | OpenAI-compatible endpoint; enable direct browser access or use the dev proxy if CORS blocks it |
+| **OpenCode Go** | Works — sends the required `x-opencode-session` header |
 | **Ollama** | Local only — requires a running Ollama instance on your machine |
+| **LM Studio** | Local only — requires the LM Studio server with CORS enabled |
 
 ## Deploy
 
@@ -175,7 +184,7 @@ npx serve .output/public
 
 ### Vercel / Node hosting
 
-For full provider support including OpenAI without CORS limitations, deploy to a platform with a Node server (Vercel, Netlify, etc.) so `/api/stream` is available:
+For a Node-hosted deployment with the `/api/stream` proxy (useful if a provider blocks browser CORS), deploy to a platform with a Node server (Vercel, Netlify, etc.):
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/ale94lko/llm-workbench)
 
@@ -204,14 +213,15 @@ app/
 │   ├── ui/              # Base UI components
 │   ├── playground/      # Prompt editor, model selector, response cards
 │   ├── metrics/         # Bar charts and latency timeline
-│   ├── settings/        # API key manager, encrypted vault
+│   ├── settings/        # Local endpoints, air-gapped mode, MCP servers
 │   └── layout/          # Header with desktop nav + mobile menu
 ├── composables/         # LLM streaming, cost calculator, code exporter, i18n
+├── config/              # Provider registry (single source of truth for providers/models)
 ├── i18n/                # English message catalog (localization-ready)
-├── lib/                 # Crypto, errors, metrics, stream providers, provider models, logger, validation
+├── lib/                 # Errors, metrics, stream providers, provider keys, logger, validation
 ├── pages/               # Compare, history, metrics, settings
 ├── stores/              # Provider & prompt state (persisted)
-└── plugins/             # Vault bootstrap + client error tracking
+└── plugins/             # Provider storage migration + client error tracking
 server/api/              # Stream proxy, health, and metrics (local dev / Node / Docker)
 docs/
 ├── architecture.md  # High-level design and trust boundaries
@@ -239,17 +249,18 @@ curl -fsS http://localhost:3000/api/health
 
 ## Security
 
-API keys are encrypted client-side using **AES-256-GCM** with a key derived from your master password (PBKDF2, 100k iterations). Only the encrypted payload (plus salt/verifier metadata) is persisted in localStorage.
+API keys are **not** stored in the browser. They are read from `.env`
+(gitignored) at build time and baked into the client bundle
+(`__PROVIDER_KEYS__` define in `nuxt.config.ts`). This is a deliberate
+trade-off for a local-first personal tool:
 
-The derived AES CryptoKey is kept in memory and mirrored in **sessionStorage for the current browser tab session only**. It is **not** written to localStorage. After a cold browser restart you must unlock with the master password before decrypted API keys are available again.
+- Never publish a build made with real keys.
+- Keep `.env` out of any commit or screenshot (it is already in `.gitignore`).
 
-Locking the vault **only hides key values in Settings** — within an already-unlocked session, the workbench keeps working with keys already loaded in memory / sessionStorage.
-
-While the vault is unlocked you can **Change master password** in Settings. That rotates the salt/verifier, re-encrypts stored API keys, and replaces the session CryptoKey (the previous session key is cleared first).
-
-> **Note:** In production (GitHub Pages), API keys are sent directly from your browser to the LLM provider. This is intentional for a local-first workbench, but never share your machine or browser session with untrusted parties.
-
-The **code exporter** never embeds stored API keys. Generated fetch, official SDK, Vercel AI SDK, LangChain, cURL, and PHP snippets always read credentials from the environment (`process.env.OPENAI_API_KEY`, `os.environ['OPENAI_API_KEY']`, `$OPENAI_API_KEY`, `getenv('OPENAI_API_KEY')`).
+The **code exporter** never embeds keys. Generated fetch, official SDK,
+Vercel AI SDK, LangChain, cURL, and PHP snippets read credentials from the
+environment (`process.env.ZAI_API_KEY`, `os.environ['ZAI_API_KEY']`,
+`$OPENCODE_API_KEY`, `getenv('OPENROUTER_API_KEY')`).
 
 Client and stream failures use a typed `StreamError` (`app/lib/errors.ts`). Before anything is written by the structured logger (`app/lib/logger.ts`), sensitive fields (`apiKey`, `authorization`, `password`, `secret`, `token`, …) are redacted, and `StreamError.toLogFields()` only serializes safe summaries (never raw `cause` objects).
 

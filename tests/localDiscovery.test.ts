@@ -12,7 +12,7 @@ import {
 
 describe('localDiscovery', () => {
   it('classifies cloud providers and localhost URLs', () => {
-    expect(isCloudProvider('openai')).toBe(true)
+    expect(isCloudProvider('zai')).toBe(true)
     expect(isCloudProvider('ollama')).toBe(false)
     expect(isLocalhostUrl('http://localhost:11434')).toBe(true)
     expect(isLocalhostUrl('https://api.openai.com')).toBe(false)
@@ -28,7 +28,7 @@ describe('localDiscovery', () => {
       data: [{ id: 'local-model' }, { id: 'local-model' }, { id: 1 }],
     })
     expect(models).toHaveLength(1)
-    expect(models[0]?.provider).toBe('lmstudio')
+    expect(models[0]?.label).toContain('LM Studio')
   })
 
   it('probes Ollama and LM Studio with injectible fetch', async () => {

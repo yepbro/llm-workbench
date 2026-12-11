@@ -26,7 +26,9 @@ describe('ollamaModels', () => {
       ],
     })
     expect(models.map(m => m.id)).toEqual(['llama3.2:latest', 'mistral:7b'])
-    expect(models.every(m => m.provider === 'ollama')).toBe(true)
+    // ModelConfig carries no provider field — grouping lives in the registry.
+    expect(models.every(m => m.provider === undefined)).toBe(true)
+    expect(models.every(m => m.label.endsWith('(Ollama)'))).toBe(true)
   })
 
   it('discovers live models from a successful fetch', async () => {

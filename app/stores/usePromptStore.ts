@@ -10,6 +10,7 @@ import {
 } from '~/lib/promptBackup'
 import { parsePromptFile, serializePromptFile } from '~/lib/promptFile'
 import { detectVariables, interpolateVariables, syncVariableKeys } from '~/lib/variables'
+import { getProvider } from '~/config/providers'
 import type {
   ExecutionHistoryEntry,
   GenerationParams,
@@ -279,6 +280,15 @@ export const usePromptStore = defineStore('prompt', {
       this.history = result.history
       this.savedPrompts = result.savedPrompts
       return result.imported
+    },
+
+    sanitizeJudge() {
+      // Persisted judge config may reference removed providers/models —
+      // validate against the registry and reset to defaults when stale.
+      const cfg = getProvider(this.judge.provider)
+      const valid = !!cfg
+        && (cfg.localDiscovery || cfg.models.some(m => m.id === this.judge.modelId))
+      if (!valid) this.judge = createDefaultJudgeConfig()
     },
   },
 

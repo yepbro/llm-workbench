@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import tailwindcss from '@tailwindcss/vite'
+import { PROVIDERS } from './app/config/providers'
 
 function envEnabled(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined || value === '') return fallback
@@ -45,6 +46,17 @@ export default defineNuxtConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    define: {
+      // Provider API keys baked from .env (gitignored) into the client bundle.
+      // Local-first personal tool: never publish a build made with real keys.
+      __PROVIDER_KEYS__: JSON.stringify(
+        Object.fromEntries(
+          PROVIDERS
+            .filter(p => p.envKey)
+            .map(p => [p.envKey as string, process.env[p.envKey as string] ?? '']),
+        ),
+      ),
+    },
   },
 
   app: {

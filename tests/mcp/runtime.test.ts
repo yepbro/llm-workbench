@@ -26,12 +26,11 @@ const httpServer: McpServerConfig = {
 
 describe('mcp mapping and runtime', () => {
   it('maps tools to provider payloads and prompt catalogs', () => {
-    expect(toProviderToolDefinitions([sample], 'openai')[0]).toMatchObject({
+    expect(toProviderToolDefinitions([sample])[0]).toMatchObject({
       type: 'function',
       function: { name: 'lookup' },
     })
-    expect(toProviderToolDefinitions([sample], 'anthropic')[0]).toMatchObject({ name: 'lookup' })
-    expect(JSON.stringify(toProviderToolDefinitions([sample], 'gemini'))).toContain('functionDeclarations')
+    expect(toProviderToolDefinitions([])).toEqual([])
 
     const prompt = injectToolsIntoSystemPrompt('You are helpful.', [sample])
     expect(prompt).toContain('Available tools:')

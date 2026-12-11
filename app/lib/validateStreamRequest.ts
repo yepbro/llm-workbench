@@ -3,9 +3,10 @@
 
 import * as v from 'valibot'
 import type { ProviderId, StreamRequest } from '~/types/llm'
+import { PROVIDER_IDS } from '~/config/providers'
 import { resolveGenerationParams } from '~/lib/generation'
 
-export const PROVIDER_IDS = ['openai', 'anthropic', 'gemini', 'groq', 'ollama', 'lmstudio'] as const
+export { PROVIDER_IDS }
 
 export type ValidationResult =
   | { ok: true, value: StreamRequest }
@@ -70,6 +71,7 @@ export const streamRequestSchema = v.pipe(
       apiKey: v.optional(v.string('apiKey must be a string')),
       ollamaUrl: v.optional(httpUrl('ollamaUrl')),
       lmStudioUrl: v.optional(httpUrl('lmStudioUrl')),
+      sessionId: v.optional(v.string('sessionId must be a string')),
       temperature: v.optional(finiteNumber('temperature')),
       maxTokens: v.optional(finiteNumber('maxTokens')),
       mcpTools: v.optional(v.array(mcpToolSchema, 'mcpTools must be an array')),
@@ -89,6 +91,7 @@ export const streamRequestSchema = v.pipe(
       apiKey: input.apiKey,
       ollamaUrl: input.ollamaUrl,
       lmStudioUrl: input.lmStudioUrl,
+      sessionId: input.sessionId,
       temperature: generation.temperature,
       maxTokens: generation.maxTokens,
       mcpTools: input.mcpTools,

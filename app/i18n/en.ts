@@ -37,9 +37,9 @@ export const en = {
   },
   judge: {
     title: 'LLM-as-a-Judge',
-    subtitle: 'Optional evaluator model scores each candidate with your rubrics. Scores stay local; vault keys are never sent to third-party eval SaaS.',
+    subtitle: 'Optional evaluator model scores each candidate with your rubrics. Scores stay local.',
     enable: 'Enable judge',
-    needKey: 'Configure an API key (or local URL) for the evaluator provider in Settings.',
+    needKey: 'Add the evaluator provider key to .env and rebuild (see Settings for details).',
     evaluatorProvider: 'Evaluator provider',
     evaluatorModel: 'Evaluator model',
     scale: 'Score scale',

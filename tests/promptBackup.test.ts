@@ -18,8 +18,8 @@ const historyEntry = (id: string, prompt = 'Hello'): ExecutionHistoryEntry => ({
   id,
   systemPrompt: 'Sys',
   userPrompt: prompt,
-  variables: { topic: 'x', api_key: 'sk-should-not-export', openaiKey: 'nope' },
-  models: [{ slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' }],
+  variables: { topic: 'x', api_key: 'sk-should-not-export', auth_token: 'nope' },
+  models: [{ slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' }],
   responses: [{
     slotId: 'slot-1',
     provider: 'openai',
@@ -41,8 +41,8 @@ const savedPrompt = (id: string, name: string): SavedPrompt => ({
   createdAt: '2026-09-16T09:00:00.000Z',
   updatedAt: '2026-09-16T09:30:00.000Z',
   variables: { topic: 'quantum', password: 'secret-value' },
-  model: 'gpt-4o-mini',
-  provider: 'openai',
+  model: 'glm-5.3-flash',
+  provider: 'zai',
   generation: { temperature: 0.4, maxTokens: 256 },
   revisions: [],
 })
@@ -59,7 +59,7 @@ describe('promptBackup', () => {
     expect(payload.version).toBe(PROMPT_BACKUP_VERSION)
     expect(json).toContain('"version": 1')
     expect(json).not.toContain('sk-should-not-export')
-    expect(json).not.toContain('openaiKey')
+    expect(json).not.toContain('auth_token')
     expect(json).not.toContain('secret-value')
     expect(json).not.toContain('encryptedPayload')
     expect(json).not.toContain('passwordVerifier')
@@ -144,7 +144,7 @@ describe('promptBackup', () => {
       variables: { topic: 'a' },
       generation: { temperature: 0.5 },
     }
-    const created = upsertSavedPrompt([], draft, 'Demo', ['tag'], { model: 'gpt-4o-mini', provider: 'openai' }, {
+    const created = upsertSavedPrompt([], draft, 'Demo', ['tag'], { model: 'glm-5.3-flash', provider: 'zai' }, {
       now: '2026-09-19T00:00:00.000Z',
       createId: () => 'id-1',
     })

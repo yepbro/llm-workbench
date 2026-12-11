@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { ProviderModel } from '~/types/llm'
-import { PROVIDER_MODELS } from '~/lib/providerModels'
+import { modelsForProvider } from '~/config/providers'
 import { corsHint } from '~/lib/streamProviders'
 
 export interface OllamaDiscoverResult {
@@ -11,8 +11,9 @@ export interface OllamaDiscoverResult {
   error?: string
 }
 
+/** Static fallback catalog from the registry; live /api/tags results override it. */
 export function staticOllamaModels(): ProviderModel[] {
-  return PROVIDER_MODELS.filter(m => m.provider === 'ollama')
+  return [...modelsForProvider('ollama')]
 }
 
 export function ollamaModelFromName(name: string): ProviderModel {
@@ -20,7 +21,6 @@ export function ollamaModelFromName(name: string): ProviderModel {
   return {
     id,
     label: `${id} (Ollama)`,
-    provider: 'ollama',
     inputCostPer1M: 0,
     outputCostPer1M: 0,
   }

@@ -2,35 +2,23 @@
 // SPDX-License-Identifier: MIT
 
 import { defineStore, storeToRefs } from 'pinia'
-import type { ProviderId, SelectedModel } from '~/types/llm'
+import type { ProviderId } from '~/types/llm'
+import { getProvider } from '~/config/providers'
 import { isCloudProvider } from '~/lib/localDiscovery'
-import { DEPRECATED_MODEL_MAP, PROVIDER_MODELS } from '~/lib/providerModels'
+import { resolveApiKey } from '~/lib/providerKeys'
 import {
   hasSplitProviderPersist,
-  isEncryptedPayload,
   markProviderPersistSplit,
+  purgeLegacyVaultStorage,
   readCombinedProviderPersist,
+  removeCombinedProviderPersist,
 } from '~/lib/providerPersist'
 import { useLocalDiscoveryStore } from './useLocalDiscoveryStore'
 import { useModelSlotsStore } from './useModelSlotsStore'
-import { useVaultStore } from './useVaultStore'
-
-export { DEPRECATED_MODEL_MAP, PROVIDER_MODELS }
 
 export const useProviderStore = defineStore('provider', () => {
-  const vault = useVaultStore()
   const slots = useModelSlotsStore()
   const local = useLocalDiscoveryStore()
-
-  const {
-    encryptedPayload,
-    openaiKey,
-    anthropicKey,
-    geminiKey,
-    groqKey,
-    hasStoredEncryptedKeys,
-    keysPayload,
-  } = storeToRefs(vault)
 
   const { selectedModels } = storeToRefs(slots)
 
@@ -50,38 +38,29 @@ export const useProviderStore = defineStore('provider', () => {
     getModel,
   } = storeToRefs(local)
 
+  /**
+   * Cloud providers are configured when their key was injected via `.env` at
+   * build time; local providers when their endpoint URL is set.
+   */
   function isProviderConfigured(provider: ProviderId): boolean {
     if (local.airGapped && isCloudProvider(provider)) return false
-    switch (provider) {
-      case 'openai': return !!vault.openaiKey
-      case 'anthropic': return !!vault.anthropicKey
-      case 'gemini': return !!vault.geminiKey
-      case 'groq': return !!vault.groqKey
-      case 'ollama': return !!local.ollamaUrl
-      case 'lmstudio': return !!local.lmStudioUrl
-      default: return false
-    }
-  }
-
-  function setApiKey(provider: ProviderId, value: string) {
-    if (provider === 'ollama' || provider === 'lmstudio') {
-      local.setEndpoint(provider, value)
-      return
-    }
-    vault.setApiKey(provider, value)
+    const cfg = getProvider(provider)
+    if (!cfg) return false
+    if (cfg.envKey) return !!resolveApiKey(provider)
+    if (provider === 'ollama') return !!local.ollamaUrl
+    if (provider === 'lmstudio') return !!local.lmStudioUrl
+    return true
   }
 
   function getApiKey(provider: ProviderId): string {
-    if (provider === 'ollama' || provider === 'lmstudio') {
-      return local.getEndpoint(provider)
-    }
-    return vault.getApiKey(provider)
+    // Local endpoints are not credentials — they travel via ollamaUrl/lmStudioUrl.
+    return resolveApiKey(provider)
   }
 
   function setAirGapped(enabled: boolean) {
     local.setAirGapped(enabled)
     if (!enabled) return
-    const first = local.modelsByProvider.ollama[0]
+    const first = local.modelsByProvider.ollama?.[0]
     slots.remapCloudSlots(first?.id ?? 'llama3.2')
   }
 
@@ -93,7 +72,7 @@ export const useProviderStore = defineStore('provider', () => {
   function addSlot() {
     slots.addSlot({
       airGapped: local.airGapped,
-      ollamaModelId: local.modelsByProvider.ollama[0]?.id ?? 'llama3.2',
+      ollamaModelId: local.modelsByProvider.ollama?.[0]?.id ?? 'llama3.2',
     })
   }
 
@@ -102,11 +81,8 @@ export const useProviderStore = defineStore('provider', () => {
 
     const combined = readCombinedProviderPersist()
     if (combined) {
-      if (isEncryptedPayload(combined.encryptedPayload) && !vault.encryptedPayload) {
-        vault.encryptedPayload = combined.encryptedPayload
-      }
       if (Array.isArray(combined.selectedModels) && combined.selectedModels.length) {
-        slots.selectedModels = combined.selectedModels as SelectedModel[]
+        slots.selectedModels = combined.selectedModels as typeof slots.selectedModels
       }
       if (typeof combined.ollamaUrl === 'string') local.ollamaUrl = combined.ollamaUrl
       if (typeof combined.lmStudioUrl === 'string') local.lmStudioUrl = combined.lmStudioUrl
@@ -119,21 +95,19 @@ export const useProviderStore = defineStore('provider', () => {
 
   function migrateLegacyStorage() {
     hydrateFromCombinedPersist()
-    vault.migrateLegacyStorage()
+    purgeLegacyVaultStorage()
+    removeCombinedProviderPersist()
   }
 
-  function migrateDeprecatedModels() {
-    slots.migrateDeprecatedModels()
+  function sanitizeSlots() {
+    slots.sanitizeSlots()
+    // sanitizeSlots resets to a cloud default; keep air-gapped guarantees.
+    if (local.airGapped) {
+      slots.remapCloudSlots(local.modelsByProvider.ollama?.[0]?.id ?? 'llama3.2')
+    }
   }
 
   return {
-    encryptedPayload,
-    openaiKey,
-    anthropicKey,
-    geminiKey,
-    groqKey,
-    hasStoredEncryptedKeys,
-    keysPayload,
     selectedModels,
     ollamaUrl,
     lmStudioUrl,
@@ -149,12 +123,8 @@ export const useProviderStore = defineStore('provider', () => {
     availableProviders,
     getModel,
     isProviderConfigured,
-    setApiKey,
     getApiKey,
-    applyKeys: vault.applyKeys,
-    clearDecryptedKeys: vault.clearDecryptedKeys,
-    encryptAndPersistKeys: vault.encryptAndPersistKeys,
-    decryptKeys: vault.decryptKeys,
+    setEndpoint: local.setEndpoint,
     setAirGapped,
     updateSlot,
     addSlot,
@@ -163,6 +133,6 @@ export const useProviderStore = defineStore('provider', () => {
     refreshOllamaModels: local.refreshOllamaModels,
     discoverLocalLlms: local.discoverLocalLlms,
     migrateLegacyStorage,
-    migrateDeprecatedModels,
+    sanitizeSlots,
   }
 })

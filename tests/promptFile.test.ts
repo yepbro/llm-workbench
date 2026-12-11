@@ -11,8 +11,8 @@ import {
 
 const sample = {
   name: 'Expert helper',
-  model: 'gpt-4o',
-  provider: 'openai' as const,
+  model: 'glm-5.3-flash',
+  provider: 'zai' as const,
   tags: ['demo'],
   generation: { temperature: 0.7, topP: 0.9, maxTokens: 512 },
   variables: { user_role: 'editor', topic: 'git' },
@@ -31,8 +31,8 @@ describe('promptFile', () => {
     expect(parsed).toEqual({
       name: 'Expert helper',
       tags: ['demo'],
-      model: 'gpt-4o',
-      provider: 'openai',
+      model: 'glm-5.3-flash',
+      provider: 'zai',
       generation: { temperature: 0.7, topP: 0.9, maxTokens: 512 },
       variables: { user_role: 'editor', topic: 'git' },
       systemPrompt: 'Eres un asistente experto para {{user_role}}.',
@@ -42,7 +42,7 @@ describe('promptFile', () => {
 
   it('parses variable name lists from the issue example', () => {
     const markdown = `---
-model: gpt-4o
+model: glm-5.3-flash
 temperature: 0.7
 variables:
   - user_role
@@ -53,7 +53,7 @@ Eres un asistente experto para {{user_role}}...
 Hola
 `
     const parsed = parsePromptFile(markdown)
-    expect(parsed.model).toBe('gpt-4o')
+    expect(parsed.model).toBe('glm-5.3-flash')
     expect(parsed.generation).toEqual({ temperature: 0.7 })
     expect(parsed.variables).toEqual({ user_role: '' })
     expect(parsed.systemPrompt).toContain('asistente experto')
@@ -62,9 +62,9 @@ Hola
 
   it('never keeps secrets from imported frontmatter and never writes them on export', () => {
     const markdown = `---
-model: gpt-4o
+model: glm-5.3-flash
 apiKey: sk-live-secret
-openai_key: sk-other
+provider_key: sk-other
 authorization: Bearer sk-live-secret
 variables:
   topic: quantum
@@ -74,7 +74,7 @@ variables:
 Do the thing
 `
     const parsed = parsePromptFile(markdown)
-    expect(parsed.model).toBe('gpt-4o')
+    expect(parsed.model).toBe('glm-5.3-flash')
     expect(JSON.stringify(parsed)).not.toContain('sk-live-secret')
     expect(JSON.stringify(parsed)).not.toContain('sk-other')
     expect(JSON.stringify(parsed)).not.toContain('sk-in-variable')
@@ -107,7 +107,7 @@ Do the thing
 
     const ok = safeParse(promptFileDataSchema, {
       name: 'Demo',
-      provider: 'openai',
+      provider: 'zai',
       temperature: 0.5,
       variables: { topic: 'x', api_key: 'should-be-stripped-by-caller' },
       systemPrompt: 'Sys',
@@ -115,7 +115,7 @@ Do the thing
     })
     expect(ok.success).toBe(true)
     if (ok.success) {
-      expect(ok.output.provider).toBe('openai')
+      expect(ok.output.provider).toBe('zai')
       expect(ok.output.generation?.temperature).toBe(0.5)
       expect(ok.output.variables).toEqual({ topic: 'x' })
     }

@@ -38,8 +38,8 @@ function collectCallbacks() {
 }
 
 const openaiRequest: StreamRequest = {
-  provider: 'openai',
-  model: 'gpt-4o-mini',
+  provider: 'zai',
+  model: 'glm-5.3-flash',
   systemPrompt: 'Sys',
   userPrompt: 'Hi',
   apiKey: 'sk-test',
@@ -114,7 +114,7 @@ describe('streamClient', () => {
     expect(callbacks.error?.message).toBe('quota exceeded')
     expect(callbacks.error?.code).toBe('http')
     expect(callbacks.error?.status).toBe(429)
-    expect(callbacks.error?.provider).toBe('openai')
+    expect(callbacks.error?.provider).toBe('zai')
     expect(callbacks.done).toBe(false)
     expect(callbacks.chunks).toEqual([])
   })

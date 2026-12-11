@@ -89,8 +89,8 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Unlock vault in Settings
-        2. Select Groq → GPT-OSS 120B
+        1. Add your provider key to .env and restart the dev server
+        2. Select a provider and model on Compare
         3. Enter a simple user prompt
         4. Click Run All
     validations:

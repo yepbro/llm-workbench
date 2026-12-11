@@ -19,7 +19,7 @@ Please include the requested information listed below (as much as you can
 provide) to help me better understand the nature and scope of the possible
 issue:
 
-* Type of issue (e.g. cross-site scripting, secret leakage, broken vault crypto, etc.)
+* Type of issue (e.g. cross-site scripting, secret leakage, key exposure in a published build, etc.)
 * Full paths of source file(s) related to the manifestation of the issue
 * The location of the affected source code (tag/branch/commit or direct URL)
 * Any special configuration required to reproduce the issue
@@ -57,13 +57,11 @@ What users can and cannot expect is the [assurance case](docs/assurance-case.md)
 
 In short:
 
-* **Can expect:** local-first encrypted vault for API keys; allowlist validation of stream inputs; HTTPS to cloud providers with platform TLS certificate verification; no secrets in git or code exporters.
-* **Cannot expect:** protection of an unlocked browser profile; confidentiality of prompts against the LLM provider you chose; a server-side key vault on GitHub Pages.
+* **Can expect:** API keys sourced from a gitignored `.env` at build time (never committed, never entered in the UI); allowlist validation of stream inputs; HTTPS to cloud providers with platform TLS certificate verification; no secrets in git or code exporters.
+* **Cannot expect:** confidentiality of the built client bundle (it contains the keys — never publish a build made with real keys); confidentiality of prompts against the LLM provider you chose; browser-side encryption of keys.
 
-## Vault model (client-side)
+## Key model (build-time `.env`)
 
-llm-workbench encrypts provider API keys in the browser with AES-256-GCM. The derived CryptoKey is stored only for the current tab session (`sessionStorage`) and is never persisted to `localStorage`. A cold start leaves the encrypted vault on disk until the user unlocks with their master password.
+Provider API keys live in `.env` (gitignored) and are injected into the client bundle at build time via the `__PROVIDER_KEYS__` Vite define (`nuxt.config.ts`, registry in `app/config/providers.ts`). The Settings page only manages local endpoints (Ollama, LM Studio), air-gapped mode, and the stream proxy — there is no key input UI.
 
-The ciphertext payload is versioned (`v: 1` today: AES-256-GCM + PBKDF2-SHA-256 in `app/lib/crypto.ts`). A future version can switch KDF or AEAD without a flag day on this repository's source layout.
-
-Changing the master password (Settings → Change master password) re-derives the AES key, clears the prior session key via `clearSessionCryptoKey`, writes the new session key, and re-wraps the encrypted API-key payload. Locking the vault remains UI-only and does not clear session keys. See the README Security section for user-facing details.
+Consequences: keys never touch git or exported snippets (exporters reference environment variable names only), but any build artifact made with real keys contains them. Keep builds local. See the README Security section for user-facing details.

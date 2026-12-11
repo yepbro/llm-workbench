@@ -54,7 +54,7 @@ const streamCompletion = vi.fn()
 vi.stubGlobal('useLLMStream', () => ({ streamCompletion }))
 
 const openaiRequest: StreamRequest = {
-  provider: 'openai',
+  provider: 'zai',
   model: 'gpt-4o-mini',
   systemPrompt: 'Sys',
   userPrompt: 'Hi',
@@ -174,14 +174,14 @@ describe('OpenSSF Gold coverage gaps', () => {
           userPrompt: 'u',
           variables: { ok: 'yes', skip: 1 as unknown as string },
           models: [
-            { slotId: 's1', provider: 'openai', modelId: 'm1' },
+            { slotId: 's1', provider: 'zai', modelId: 'm1' },
             { slotId: 'bad', provider: 'nope' as never, modelId: 'x' },
             null as never,
           ],
           responses: [
             {
               slotId: 's1',
-              provider: 'openai',
+              provider: 'zai',
               modelId: 'm1',
               content: 9 as unknown as string,
               status: 'weird' as never,
@@ -269,7 +269,7 @@ describe('OpenSSF Gold coverage gaps', () => {
   describe('metrics extras', () => {
     const idle: ModelResponse = {
       slotId: 's',
-      provider: 'openai',
+      provider: 'zai',
       modelId: 'unknown-model',
       content: '',
       status: 'idle',
@@ -423,9 +423,8 @@ describe('store and composable gold gaps', () => {
     })
     const providerStore = useProviderStore()
     providerStore.selectedModels = [
-      { slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' },
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' },
     ]
-    providerStore.setApiKey('openai', 'sk-test')
   })
 
   it('covers prompt store CRUD no-ops and merge import', () => {
@@ -481,7 +480,7 @@ describe('store and composable gold gaps', () => {
     promptStore.addAssertion({ kind: 'jsonValid' })
     promptStore.setResponses([{
       slotId: 'slot-1',
-      provider: 'openai',
+      provider: 'zai',
       modelId: 'gpt-4o-mini',
       content: '{}',
       status: 'done',

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { ExecutionHistoryEntry, ModelResponse, ProviderId } from '~/types/llm'
-import { PROVIDER_MODELS } from './providerModels'
+import { findModel } from '~/config/providers'
 
 export interface ModelMetricAggregate {
   modelId: string
@@ -45,7 +45,7 @@ const CHART_COLORS = [
 ]
 
 export function modelLabel(modelId: string): string {
-  return PROVIDER_MODELS.find(m => m.id === modelId)?.label ?? modelId
+  return findModel(modelId)?.label ?? modelId
 }
 
 export function colorForIndex(index: number): string {

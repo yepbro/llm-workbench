@@ -71,3 +71,47 @@
   - Sync: `git checkout main && git pull --ff-only upstream main` →
     `git checkout develop && git merge main`.
   - Upstream PRs branch off `main`; own features branch off `develop`.
+
+## D-006 — Provider model rebuilt on a local registry; old providers and vault removed
+
+- **Context:** The fork is becoming a personal local tool. Upstream hardcoded
+  six providers (openai/anthropic/gemini/groq/ollama/lmstudio) across a closed
+  union type, `providerModels.ts`, duplicated lists in stores/UI/validators,
+  exporters, and an AES master-password vault in the browser.
+- **Decision (branch `feature/local-provider-registry`):**
+  - New single source of truth `app/config/providers.ts`: providers with
+    kind/baseUrl/auth/envKey/sessionHeader and models with costs; `ProviderId`
+    and `PROVIDER_IDS` derive from it. Adding a provider = one new entry.
+  - Providers: **zai** (GLM Coding Plan, OpenAI-compatible
+    `https://api.z.ai/api/coding/paas/v4`), **opencodego** (OpenAI-compatible
+    `https://opencode.ai/inference/go/openai/v1`, sends `x-opencode-session`
+    per run + identifying UA), **openrouter**, plus kept **ollama** and
+    **lmstudio** (local discovery). Old cloud providers (openai/anthropic/
+    gemini/groq) deleted everywhere, no data migration (user decision).
+  - Keys: `.env` → build-time `__PROVIDER_KEYS__` Vite define (nuxt.config
+    imports the registry; vitest.config injects test keys). Vault, crypto,
+    session key storage, SecurityVault/ApiKeyManager UI removed; legacy vault
+    localStorage keys wiped on boot.
+  - `buildProviderRequest` is kind-driven (`openai-compatible` template +
+    ollama NDJSON); exporter snippets collapsed to the same two shapes; MCP
+    tools always openai-style.
+  - Slot sanitization replaces `DEPRECATED_MODEL_MAP` migration: unknown
+    provider/model pairs reset to defaults (`zai`/`glm-5.3-flash`).
+  - Found and fixed a pre-existing bug while testing: `addSlot` used
+    `Date.now()` ids — two slots added in the same millisecond collided and
+    `removeSlot` deleted both; ids now carry a random suffix.
+- **Checks:** lint, typecheck, static generate, e2e smoke green; unit suite
+  **360/360** after the review round.
+- **Review:** one round by a separate reviewer agent (deepseek-v4.1-flash) on
+  the task commit. Accepted and fixed: un-migrated `ollamaModels` assertion
+  (P1-1), incomplete legacy-vault purge (P1-2 — three more storage keys and
+  the combined blob now wiped, secret fields scrubbed), persisted judge
+  config never sanitized (P1-3), `ProviderId` collapsing to `string`
+  (P2-1 — `as const satisfies`), `sanitizeSlots` crash on malformed storage
+  (P2-2), endpoint URL leaking as LM Studio bearer token (P2-3), exported
+  OpenCode Go snippets missing the session header (P2-4), stale vault
+  documentation across SECURITY/architecture/assurance/hardening/roadmap/
+  templates (P2-5), dead-end i18n copy (P2-6); plus P3 cleanups: dead code
+  removed, session id stable across tool continuations, LM Studio `/v1`
+  normalization shared, air-gapped sanitize guard, registry test + coverage
+  include, proxy sessionId test, e2e title.

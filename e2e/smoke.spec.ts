@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test'
 
 /** Provider / local LLM hosts — smoke must never hit the real network for these. */
-const BLOCKED_HOST = /(?:^|[/.])(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.groq\.com|localhost:11434|127\.0\.0\.1:11434|localhost:1234|127\.0\.0\.1:1234)(?:[:/]|$)/i
+const BLOCKED_HOST = /(?:^|[/.])(?:api\.z\.ai|opencode\.ai|openrouter\.ai|api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.groq\.com|localhost:11434|127\.0\.0\.1:11434|localhost:1234|127\.0\.0\.1:1234)(?:[:/]|$)/i
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -17,14 +17,14 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('static smoke: Compare home, Settings vault, History empty', async ({ page }) => {
+test('static smoke: Compare home, Settings endpoints, History empty', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Compare' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'LLM Workbench' })).toBeVisible()
 
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await expect(page.getByText('Encrypted API key vault')).toBeVisible()
+  await expect(page.getByText('Local-first configuration')).toBeVisible()
 
   await page.getByRole('navigation').getByRole('link', { name: 'History' }).click()
   await expect(page.getByRole('heading', { name: 'History & Library' })).toBeVisible()

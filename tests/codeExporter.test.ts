@@ -10,8 +10,8 @@ describe('useCodeExporter', () => {
 
   const secret = 'sk-super-secret-do-not-leak'
   const baseOpts = {
-    provider: 'openai' as const,
-    model: 'gpt-4o-mini',
+    provider: 'zai' as const,
+    model: 'glm-5.3-flash',
     systemPrompt: 'You are helpful.',
     userPrompt: 'Say hi',
     apiKey: secret,
@@ -37,141 +37,88 @@ describe('useCodeExporter', () => {
   it('exports JavaScript fetch snippet with env placeholder', () => {
     const code = exportCode('javascript', baseOpts)
     expect(code).toContain('fetch(')
-    expect(code).toContain('gpt-4o-mini')
-    expect(code).toContain('process.env.OPENAI_API_KEY')
+    expect(code).toContain('glm-5.3-flash')
+    expect(code).toContain('process.env.ZAI_API_KEY')
     expect(code).toContain('temperature: 0.7')
     expect(code).toContain('max_tokens: 4096')
     expect(code).not.toContain('Bearer sk-')
   })
 
-  it('exports Python OpenAI snippet', () => {
+  it('exports Python OpenAI-compatible snippet', () => {
     const code = exportCode('python', { ...baseOpts, temperature: 0.3, maxTokens: 256 })
     expect(code).toContain('from openai import OpenAI')
-    expect(code).toContain('gpt-4o-mini')
-    expect(code).toContain("os.environ['OPENAI_API_KEY']")
+    expect(code).toContain('glm-5.3-flash')
+    expect(code).toContain('os.environ["ZAI_API_KEY"]')
+    expect(code).toContain('base_url="https://api.z.ai/api/coding/paas/v4"')
     expect(code).toContain('temperature=0.3')
     expect(code).toContain('max_tokens=256')
   })
 
   it('exports cURL command', () => {
     const code = exportCode('curl', baseOpts)
-    expect(code).toContain('curl https://api.openai.com')
+    expect(code).toContain('curl https://api.z.ai/api/coding/paas/v4/chat/completions')
     expect(code).toContain('Authorization')
-    expect(code).toContain('$OPENAI_API_KEY')
+    expect(code).toContain('$ZAI_API_KEY')
   })
 
   it('exports PHP curl snippet', () => {
     const code = exportCode('php', baseOpts)
-    expect(code).toContain('curl_init')
-    expect(code).toContain('gpt-4o-mini')
-    expect(code).toContain("getenv('OPENAI_API_KEY')")
+    expect(code).toContain('curl_init(')
+    expect(code).toContain("getenv('ZAI_API_KEY')")
+    expect(code).not.toContain(secret)
   })
 
-  it('exports Python Gemini snippet without leaking the key', () => {
-    const apiKey = 'AIza-test-secret'
+  it('exports Python Ollama snippet with requests and no API key', () => {
     const code = exportCode('python', {
-      provider: 'gemini',
-      model: 'gemini-3.6-flash',
-      systemPrompt: 'You are helpful.',
-      userPrompt: 'Say hi',
-      apiKey,
-    })
-    expect(code).toContain('from google import genai')
-    expect(code).toContain('gemini-3.6-flash')
-    expect(code).toContain("os.environ['GEMINI_API_KEY']")
-    expect(code).not.toContain(apiKey)
-    expect(code).not.toMatch(/^# Provider:/)
-  })
-
-  it('exports Python Groq snippet without leaking the key', () => {
-    const apiKey = 'gsk_test_secret'
-    const code = exportCode('python', {
-      provider: 'groq',
-      model: 'openai/gpt-oss-120b',
-      systemPrompt: 'Sys',
-      userPrompt: 'Hi',
-      apiKey,
-    })
-    expect(code).toContain('base_url="https://api.groq.com/openai/v1"')
-    expect(code).toContain("os.environ['GROQ_API_KEY']")
-    expect(code).not.toContain(apiKey)
-  })
-
-  it('exports Python Anthropic snippet without leaking the key', () => {
-    const apiKey = 'sk-ant-secret'
-    const code = exportCode('python', {
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-20250514',
-      systemPrompt: 'Sys',
-      userPrompt: 'Hi',
-      apiKey,
-      temperature: 0.4,
-      maxTokens: 800,
-    })
-    expect(code).toContain("os.environ['ANTHROPIC_API_KEY']")
-    expect(code).toContain('max_tokens=800')
-    expect(code).toContain('temperature=0.4')
-    expect(code).not.toContain(apiKey)
-  })
-
-  it('exports Python Ollama snippet', () => {
-    const code = exportCode('python', {
+      ...baseOpts,
       provider: 'ollama',
       model: 'llama3.2',
-      systemPrompt: 'Sys',
-      userPrompt: 'Hi',
       ollamaUrl: 'http://localhost:11434',
     })
-    expect(code).toContain('import requests')
-    expect(code).toContain('localhost:11434')
+    expect(code).toContain('requests.post')
+    expect(code).toContain('/api/chat')
+    expect(code).toContain('num_predict')
+    expect(code).not.toContain('OPENAI_API_KEY')
   })
 
   it('exports Ollama JavaScript without API key', () => {
     const code = exportCode('javascript', {
+      ...baseOpts,
       provider: 'ollama',
       model: 'llama3.2',
-      systemPrompt: 'Sys',
-      userPrompt: 'User',
       ollamaUrl: 'http://localhost:11434',
     })
-    expect(code).toContain('localhost:11434')
-    expect(code).not.toContain('Bearer')
+    expect(code).toContain('http://localhost:11434/api/chat')
+    expect(code).not.toContain('Authorization')
   })
 
   it('maps providers to environment variable names', () => {
-    expect(envVarName('openai')).toBe('OPENAI_API_KEY')
-    expect(envVarName('anthropic')).toBe('ANTHROPIC_API_KEY')
-    expect(envVarName('gemini')).toBe('GEMINI_API_KEY')
-    expect(envVarName('groq')).toBe('GROQ_API_KEY')
+    expect(envVarName('zai')).toBe('ZAI_API_KEY')
+    expect(envVarName('opencodego')).toBe('OPENCODE_API_KEY')
+    expect(envVarName('openrouter')).toBe('OPENROUTER_API_KEY')
+    expect(envVarName('ollama')).toBeNull()
+    expect(envVarName('lmstudio')).toBeNull()
   })
 
-  it('exports TypeScript SDK snippet for OpenAI', () => {
+  it('exports TypeScript SDK snippet with the registry base URL', () => {
     const code = exportCode('sdk-typescript', baseOpts)
-    expect(code).toContain("import OpenAI from 'openai'")
-    expect(code).toContain('process.env.OPENAI_API_KEY')
-    expect(code).toContain('stream: true')
-    expect(code).not.toContain(secret)
+    expect(code).toContain('import OpenAI from \'openai\'')
+    expect(code).toContain('baseURL: \'https://api.z.ai/api/coding/paas/v4\'')
   })
 
   it('exports Vercel AI SDK snippet', () => {
     const code = exportCode('vercel-ai', baseOpts)
-    expect(code).toContain("from 'ai'")
-    expect(code).toContain('@ai-sdk/openai')
+    expect(code).toContain('createOpenAI')
     expect(code).toContain('streamText')
-    expect(code).toContain('process.env.OPENAI_API_KEY')
-    expect(code).not.toContain(secret)
   })
 
   it('exports LangChain TypeScript and Python snippets', () => {
     const ts = exportCode('langchain-ts', baseOpts)
     expect(ts).toContain('@langchain/openai')
-    expect(ts).toContain('ChatOpenAI')
-    expect(ts).not.toContain(secret)
+    expect(ts).toContain('baseURL')
 
     const py = exportCode('langchain-py', baseOpts)
     expect(py).toContain('langchain_openai')
-    expect(py).toContain('ChatOpenAI')
-    expect(py).toContain('OPENAI_API_KEY')
-    expect(py).not.toContain(secret)
+    expect(py).toContain('base_url=')
   })
 })

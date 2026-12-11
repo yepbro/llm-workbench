@@ -2,26 +2,21 @@
 
 <script setup lang="ts">
 import { Plus, Scale, Trash2 } from '@lucide/vue'
-import { PROVIDER_MODELS } from '~/lib/providerModels'
-import type { JudgeScale, ProviderId } from '~/types/llm'
+import { PROVIDERS, modelsForProvider, type ProviderId } from '~/config/providers'
+import type { JudgeScale } from '~/types/llm'
 
 const promptStore = usePromptStore()
 const providerStore = useProviderStore()
 const { t } = useI18n()
 
-const providerLabels: Record<ProviderId, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  gemini: 'Gemini',
-  groq: 'Groq',
-  ollama: 'Ollama',
-  lmstudio: 'LM Studio',
-}
+const providerLabels: Record<string, string> = Object.fromEntries(
+  PROVIDERS.map(p => [p.id, p.label]),
+)
 
-const providers = Object.keys(providerLabels) as ProviderId[]
+const providers = PROVIDERS.map(p => p.id)
 
 const modelsForJudge = computed(() =>
-  PROVIDER_MODELS.filter(m => m.provider === promptStore.judge.provider),
+  modelsForProvider(promptStore.judge.provider),
 )
 
 const judgeConfigured = computed(() =>
@@ -29,7 +24,7 @@ const judgeConfigured = computed(() =>
 )
 
 function onProviderChange(provider: ProviderId) {
-  const first = PROVIDER_MODELS.find(m => m.provider === provider)
+  const first = modelsForProvider(provider)[0]
   promptStore.patchJudge({
     provider,
     modelId: first?.id ?? promptStore.judge.modelId,

@@ -20,8 +20,8 @@ export function createRubricId(): string {
 export function createDefaultJudgeConfig(): JudgeConfig {
   return {
     enabled: false,
-    provider: 'openai',
-    modelId: 'gpt-4o-mini',
+    provider: 'zai',
+    modelId: 'glm-5.3-flash',
     scale: 5,
     passThreshold: 3,
     rubrics: [{

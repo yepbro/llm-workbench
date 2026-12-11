@@ -11,8 +11,8 @@ import {
 import { installOfflineFetchGuard } from '../offlineFetch'
 
 const openaiBody = {
-  provider: 'openai',
-  model: 'gpt-4o-mini',
+  provider: 'zai',
+  model: 'glm-5.3-flash',
   systemPrompt: 'Sys',
   userPrompt: 'Hi',
   apiKey: 'sk-test',
@@ -89,6 +89,31 @@ describe('server/api/stream.post', () => {
     expect(setHeader).toHaveBeenCalledWith(expect.anything(), 'Connection', 'keep-alive')
     expect(getMetricsAfter().streamRequests).toBe(1)
     expect(getMetricsAfter().streamErrors).toBe(0)
+  })
+
+  it('forwards the registry session header and User-Agent for OpenCode Go', async () => {
+    stubNitroGlobals({
+      body: {
+        provider: 'opencodego',
+        model: 'glm-5.3-flash',
+        systemPrompt: 's',
+        userPrompt: 'u',
+        apiKey: 'go-key',
+        sessionId: 'run-42',
+      },
+      setHeader,
+    })
+    const fetchMock = vi.fn(async () => new Response('data: [DONE]\n\n', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const handler = await loadHandler('../../server/api/stream.post')
+    await handler({})
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string> }]
+    expect(init.headers['x-opencode-session']).toBe('run-42')
+    expect(init.headers['User-Agent']).toBe('llm-workbench/1.0')
+    expect(init.headers.Authorization).toBe('Bearer go-key')
   })
 
   it('transforms Ollama NDJSON into SSE chunks', async () => {

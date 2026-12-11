@@ -3,17 +3,13 @@
 <script setup lang="ts">
 import { Plus, Radar, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ProviderId } from '~/types/llm'
+import { PROVIDERS } from '~/config/providers'
 
 const providerStore = useProviderStore()
 
-const providerLabels: Record<ProviderId, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  gemini: 'Gemini',
-  groq: 'Groq',
-  ollama: 'Ollama',
-  lmstudio: 'LM Studio',
-}
+const providerLabels: Record<string, string> = Object.fromEntries(
+  PROVIDERS.map(p => [p.id, p.label]),
+)
 
 const hasOllamaSlot = computed(() =>
   providerStore.selectedModels.some(s => s.provider === 'ollama'),

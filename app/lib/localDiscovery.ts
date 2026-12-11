@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { ProviderModel } from '~/types/llm'
+import { getProvider } from '~/config/providers'
 import { discoverOllamaModels, type OllamaDiscoverResult } from '~/lib/ollamaModels'
 import { corsHint } from '~/lib/streamProviders'
 
@@ -24,10 +25,9 @@ export interface LocalDiscoveryResult {
   primary?: LocalProbeResult
 }
 
-export const CLOUD_PROVIDERS = ['openai', 'anthropic', 'gemini', 'groq'] as const
-
+/** Cloud providers are registry entries that require an API key. */
 export function isCloudProvider(provider: string): boolean {
-  return (CLOUD_PROVIDERS as readonly string[]).includes(provider)
+  return !!getProvider(provider)?.envKey
 }
 
 export function isLocalhostUrl(url: string): boolean {
@@ -52,7 +52,8 @@ export function assertAirGappedUrl(url: string, airGapped: boolean): void {
 
 export function lmStudioModelsUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '')
-  return `${trimmed}/v1/models`
+  const root = /\/v1$/.test(trimmed) ? trimmed : `${trimmed}/v1`
+  return `${root}/models`
 }
 
 export function lmStudioModelFromId(id: string): ProviderModel {
@@ -60,7 +61,6 @@ export function lmStudioModelFromId(id: string): ProviderModel {
   return {
     id: modelId,
     label: `${modelId} (LM Studio)`,
-    provider: 'lmstudio',
     inputCostPer1M: 0,
     outputCostPer1M: 0,
   }

@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   COMBINED_PROVIDER_PERSIST_KEY,
   hasSplitProviderPersist,
-  isEncryptedPayload,
   markProviderPersistSplit,
   PROVIDER_PERSIST_SPLIT_FLAG,
+  purgeLegacyVaultStorage,
   readCombinedProviderPersist,
 } from '../app/lib/providerPersist'
 
@@ -42,11 +42,12 @@ describe('providerPersist', () => {
     expect(localStorage.getItem(PROVIDER_PERSIST_SPLIT_FLAG)).toBe('1')
   })
 
-  it('accepts only version-1 encrypted payloads', () => {
-    expect(isEncryptedPayload({ v: 1, iv: 'a', data: 'b' })).toBe(true)
-    expect(isEncryptedPayload({ v: 2, iv: 'a', data: 'b' })).toBe(false)
-    expect(isEncryptedPayload(null)).toBe(false)
-    expect(isEncryptedPayload('cipher')).toBe(false)
+  it('purges legacy vault storage keys', () => {
+    localStorage.setItem('provider-vault', '{"v":1}')
+    sessionStorage.setItem('provider-session', '{"openaiKey":"sk"}')
+    purgeLegacyVaultStorage()
+    expect(localStorage.getItem('provider-vault')).toBeNull()
+    expect(sessionStorage.getItem('provider-session')).toBeNull()
   })
 
   it('treats missing localStorage as empty persist', () => {

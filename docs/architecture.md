@@ -6,11 +6,11 @@ High-level design of **llm-workbench** (**v1.0**), a local-first Nuxt 4 / Vue 3 
 
 ```text
 Browser (SPA, ssr: false)
-    │  Pinia stores (prompt, providers, vault, history, MCP)
-    │  AES-256-GCM vault  ── localStorage (ciphertext) + sessionStorage (tab key)
+    │  Pinia stores (prompt, providers, history, MCP)
+    │  Provider keys  ── baked from .env at build time (__PROVIDER_KEYS__ define)
     │
-    ├─ Production (GitHub Pages)
-    │     └─ HTTPS fetch ──► OpenAI / Anthropic / Gemini / Groq / local Ollama
+    ├─ Production (static hosting)
+    │     └─ HTTPS fetch ──► Z.AI / OpenCode Go / OpenRouter / local Ollama / LM Studio
     │     └─ HTTP/SSE MCP ──► user-configured MCP servers (no stdio)
     │
     └─ Dev / Docker / Node (`npm run dev` or `npm run build`)
@@ -25,9 +25,10 @@ Browser (SPA, ssr: false)
 | Area | Location | Role |
 | --- | --- | --- |
 | Pages | `app/pages/` | Compare, History, Metrics, Settings |
-| UI | `app/components/` | Prompt editor, response cards, charts, vault UI, layout |
-| State | `app/stores/` | Pinia + persistedstate (never persists raw API keys) |
-| Crypto | `app/lib/crypto.ts` | PBKDF2 + AES-256-GCM vault (versioned payload `v: 1`) |
+| UI | `app/components/` | Prompt editor, response cards, charts, local-endpoint settings, layout |
+| State | `app/stores/` | Pinia + persistedstate (providers, prompts, history; no API keys at runtime) |
+| Registry | `app/config/providers.ts` | Single source of truth for providers/models (committed) |
+| Keys | `app/lib/providerKeys.ts` | Build-time `.env` key resolution (`__PROVIDER_KEYS__` define) |
 | Streaming | `app/lib/streamProviders.ts`, `app/composables/useLLMStream.ts` | Browser-direct or proxy stream |
 | Validation | `app/lib/validateStreamRequest.ts`, `app/lib/schemas/` | Allowlist schemas (Valibot) |
 | Exporters | `app/lib/exporters/` | Fetch, official SDK, Vercel AI, and LangChain snippets (env keys only) |
@@ -51,7 +52,7 @@ llm-workbench uses [Valibot](https://valibot.dev/) to strictly validate all exte
 | **MCP proxy payloads** | `app/lib/mcp/validate.ts` | 400 Bad Request at proxy; client logs validation error |
 ## Trust boundaries
 
-1. **User's browser** — the only place decrypted API keys exist. The vault ciphertext may sit in `localStorage`; the derived CryptoKey is tab-scoped (`sessionStorage`).
+1. **User's browser / machine** — provider keys exist in the built client bundle (baked from the gitignored `.env`) and in `.env` itself. Keep builds local; never publish a bundle made with real keys.
 2. **This application** — validates stream payloads with an allowlist before any upstream call. Loggers redact secrets.
 3. **LLM providers** — untrusted networks; production talks to them over HTTPS from the browser (or from Nitro in Docker/Node). Certificate verification is the platform TLS stack (browser / Node).
 4. **Local Ollama / LM Studio** — optional HTTP to loopback; user-configured URLs must pass `http:`/`https:` allowlist checks.

@@ -3,9 +3,10 @@
 
 import * as v from 'valibot'
 import type { GenerationParams, PromptFileData, PromptVariables, ProviderId } from '~/types/llm'
+import { PROVIDER_IDS } from '~/config/providers'
 import { isSecretFrontmatterKey } from '~/lib/promptSecrets'
 
-const PROMPT_FILE_PROVIDERS = ['openai', 'anthropic', 'gemini', 'groq', 'ollama'] as const
+const PROMPT_FILE_PROVIDERS = PROVIDER_IDS
 
 const optionalString = v.pipe(
   v.unknown(),

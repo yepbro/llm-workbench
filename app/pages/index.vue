@@ -4,7 +4,7 @@
 import { Code2, GitCompare, Play, Save, Square, Table2 } from '@lucide/vue'
 import type { ExportLanguage } from '~/composables/useCodeExporter'
 import { promptFileName } from '~/lib/promptFile'
-import { migrateModelId, PROVIDER_MODELS } from '~/lib/providerModels'
+import { PROVIDERS } from '~/config/providers'
 import type { PromptFileData } from '~/types/llm'
 
 definePageMeta({ layout: 'default' })
@@ -85,12 +85,16 @@ function downloadPromptFile() {
 }
 
 function applyImportedModel(data: PromptFileData) {
-  const modelId = data.model ? migrateModelId(data.model) : undefined
+  const modelId = data.model
   if (!modelId) return
-  const known = PROVIDER_MODELS.find(m => m.id === modelId)
   const slot = primarySlot.value
-  if (!known || !slot) return
-  providerStore.updateSlot(slot.slotId, data.provider ?? known.provider, known.id)
+  if (!slot) return
+  // Model ids are not migrated: only registry-known pairs are applied.
+  const provider = data.provider && PROVIDERS.some(p => p.id === data.provider && p.models.some(m => m.id === modelId))
+    ? data.provider
+    : PROVIDERS.find(p => p.models.some(m => m.id === modelId))?.id
+  if (!provider) return
+  providerStore.updateSlot(slot.slotId, provider, modelId)
 }
 
 async function onPromptFileSelected(event: Event) {

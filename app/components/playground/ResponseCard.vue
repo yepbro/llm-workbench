@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { Check, Copy, Loader2 } from '@lucide/vue'
 import type { ModelResponse } from '~/types/llm'
-import { PROVIDER_MODELS } from '~/stores/useProviderStore'
+import { findModel } from '~/config/providers'
 import { detectToolCalls, matchRegisteredTool } from '~/lib/toolCall'
 import { matchMcpTool } from '~/lib/mcp/signatures'
 
@@ -18,7 +18,7 @@ const mcpStore = useMcpStore()
 const { t } = useI18n()
 const { formatCost, formatLatency } = useCostCalculator()
 
-const model = computed(() => PROVIDER_MODELS.find(m => m.id === props.response.modelId))
+const model = computed(() => findModel(props.response.modelId, props.response.provider))
 const copied = ref(false)
 const mockJson = ref('{\n  "ok": true\n}')
 const selectedTool = ref('')

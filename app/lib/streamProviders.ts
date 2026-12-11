@@ -1,7 +1,8 @@
 // Copyright (c) 2026 llm-workbench contributors
 // SPDX-License-Identifier: MIT
 
-import type { ProviderId, StreamRequest } from '~/types/llm'
+import type { StreamRequest } from '~/types/llm'
+import { getProvider } from '~/config/providers'
 import { resolveGenerationParams } from '~/lib/generation'
 import { applyProviderTools } from '~/lib/mcp/providerTools'
 import type { McpToolDefinition } from '~/lib/mcp/types'
@@ -17,176 +18,110 @@ export interface ProviderRequest {
 }
 
 function withTools(
-  provider: ProviderId,
   body: Record<string, unknown>,
   tools: StreamRequest['mcpTools'],
 ): Record<string, unknown> {
-  return applyProviderTools(body, tools as McpToolDefinition[] | undefined, provider)
+  return applyProviderTools(body, tools as McpToolDefinition[] | undefined)
 }
 
+function normalizeLmStudioBase(url: string): string {
+  const trimmed = url.replace(/\/+$/, '')
+  return /\/v1$/.test(trimmed) ? trimmed : `${trimmed}/v1`
+}
+
+function authHeaders(providerId: string, apiKey?: string): Record<string, string> {
+  const cfg = getProvider(providerId)
+  if (!cfg || cfg.auth !== 'bearer') return {}
+  const key = apiKey || (cfg.localDiscovery ? LM_STUDIO_PLACEHOLDER_KEY : '')
+  return { Authorization: `Bearer ${key}` }
+}
+
+/**
+ * Build the HTTP request for a provider from the local registry
+ * (app/config/providers.ts). All `openai-compatible` providers share one
+ * request shape; only the Ollama kind has its own protocol.
+ */
 export function buildProviderRequest(request: StreamRequest): ProviderRequest {
-  const { provider, model, systemPrompt, userPrompt, apiKey, ollamaUrl, lmStudioUrl, mcpTools } = request
+  const cfg = getProvider(request.provider)
+  if (!cfg) throw new Error(`Unknown provider: ${String(request.provider)}`)
+
   const { temperature, maxTokens } = resolveGenerationParams(request)
 
-  switch (provider) {
-    case 'openai':
-      return {
-        url: 'https://api.openai.com/v1/chat/completions',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey ?? ''}`,
-        },
-        body: JSON.stringify(withTools(provider, {
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature,
-          max_tokens: maxTokens,
-          stream: true,
-        }, mcpTools)),
-        format: 'sse',
-      }
+  // Local discovery providers accept per-request endpoint overrides.
+  // LM Studio roots are normalized to their /v1 OpenAI-compatible base.
+  const base = (request.provider === 'ollama' && request.ollamaUrl)
+    ? request.ollamaUrl
+    : (request.provider === 'lmstudio' && request.lmStudioUrl)
+        ? normalizeLmStudioBase(request.lmStudioUrl)
+        : cfg.baseUrl
 
-    case 'lmstudio': {
-      const base = (lmStudioUrl ?? 'http://localhost:1234').replace(/\/+$/, '')
-      return {
-        url: `${base}/v1/chat/completions`,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey || LM_STUDIO_PLACEHOLDER_KEY}`,
-        },
-        body: JSON.stringify(withTools(provider, {
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...authHeaders(request.provider, request.apiKey),
+    ...cfg.extraHeaders,
+  }
+  if (cfg.sessionHeader && request.sessionId) {
+    headers[cfg.sessionHeader] = request.sessionId
+  }
+
+  if (cfg.kind === 'ollama') {
+    return {
+      url: `${base.replace(/\/+$/, '')}/api/chat`,
+      headers,
+      body: JSON.stringify(withTools({
+        model: request.model,
+        messages: [
+          { role: 'system', content: request.systemPrompt },
+          { role: 'user', content: request.userPrompt },
+        ],
+        options: {
           temperature,
-          max_tokens: maxTokens,
-          stream: true,
-        }, mcpTools)),
-        format: 'sse',
-      }
+          num_predict: maxTokens,
+        },
+        stream: true,
+      }, request.mcpTools)),
+      format: 'ollama',
     }
+  }
 
-    case 'groq':
-      return {
-        url: 'https://api.groq.com/openai/v1/chat/completions',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey ?? ''}`,
-        },
-        body: JSON.stringify(withTools(provider, {
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature,
-          max_tokens: maxTokens,
-          stream: true,
-        }, mcpTools)),
-        format: 'sse',
-      }
-
-    case 'anthropic':
-      return {
-        url: 'https://api.anthropic.com/v1/messages',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey ?? '',
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify(withTools(provider, {
-          model,
-          max_tokens: maxTokens,
-          temperature,
-          system: systemPrompt,
-          messages: [{ role: 'user', content: userPrompt }],
-          stream: true,
-        }, mcpTools)),
-        format: 'sse',
-      }
-
-    case 'gemini':
-      return {
-        url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey ?? ''}`,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withTools(provider, {
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: {
-            temperature,
-            maxOutputTokens: maxTokens,
-          },
-        }, mcpTools)),
-        format: 'sse',
-      }
-
-    case 'ollama':
-      return {
-        url: `${ollamaUrl ?? 'http://localhost:11434'}/api/chat`,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withTools(provider, {
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          options: {
-            temperature,
-            num_predict: maxTokens,
-          },
-          stream: true,
-        }, mcpTools)),
-        format: 'ollama',
-      }
-
-    default:
-      throw new Error(`Unknown provider: ${String(provider)}`)
+  return {
+    url: `${base.replace(/\/+$/, '')}/chat/completions`,
+    headers,
+    body: JSON.stringify(withTools({
+      model: request.model,
+      messages: [
+        { role: 'system', content: request.systemPrompt },
+        { role: 'user', content: request.userPrompt },
+      ],
+      temperature,
+      max_tokens: maxTokens,
+      stream: true,
+    }, request.mcpTools)),
+    format: 'sse',
   }
 }
 
-export function extractTextChunk(parsed: Record<string, unknown>, provider: ProviderId): string {
-  switch (provider) {
-    case 'anthropic':
-      if (parsed.type === 'content_block_delta') {
-        const delta = parsed.delta as { text?: string }
-        return delta?.text ?? ''
-      }
-      return ''
-
-    case 'gemini': {
-      const candidates = parsed.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined
-      return candidates?.[0]?.content?.parts?.[0]?.text ?? ''
-    }
-
-    case 'ollama': {
-      const message = parsed.message as { content?: string } | undefined
-      return message?.content ?? (parsed.response as string | undefined) ?? ''
-    }
-
-    default: {
-      const choices = parsed.choices as Array<{
-        delta?: {
-          content?: string
-          tool_calls?: Array<{ function?: { name?: string, arguments?: string } }>
-        }
-      }> | undefined
-      const delta = choices?.[0]?.delta
-      if (delta?.content) return delta.content
-      const call = delta?.tool_calls?.[0]?.function
-      if (call?.name) {
-        return JSON.stringify({
-          tool_calls: [{ function: { name: call.name, arguments: call.arguments ?? '{}' } }],
-        })
-      }
-      return ''
-    }
+export function extractTextChunk(parsed: Record<string, unknown>, provider: string): string {
+  if (getProvider(provider)?.kind === 'ollama') {
+    const message = parsed.message as { content?: string } | undefined
+    return message?.content ?? (parsed.response as string | undefined) ?? ''
   }
+
+  const choices = parsed.choices as Array<{
+    delta?: {
+      content?: string
+      tool_calls?: Array<{ function?: { name?: string, arguments?: string } }>
+    }
+  }> | undefined
+  const delta = choices?.[0]?.delta
+  if (delta?.content) return delta.content
+  const call = delta?.tool_calls?.[0]?.function
+  if (call?.name) {
+    return JSON.stringify({
+      tool_calls: [{ function: { name: call.name, arguments: call.arguments ?? '{}' } }],
+    })
+  }
+  return ''
 }
 
 export async function parseProviderError(response: Response): Promise<string> {
@@ -207,7 +142,7 @@ export async function parseProviderError(response: Response): Promise<string> {
   return message
 }
 
-export function corsHint(provider: ProviderId): string {
+export function corsHint(provider: string): string {
   if (provider === 'ollama') {
     return 'Check that Ollama is running and allows browser requests (OLLAMA_ORIGINS).'
   }

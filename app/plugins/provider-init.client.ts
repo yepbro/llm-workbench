@@ -3,9 +3,8 @@
 
 export default defineNuxtPlugin(async () => {
   const provider = useProviderStore()
-  const security = useSecurityStore()
-
+  const promptStore = usePromptStore()
   provider.migrateLegacyStorage()
-  provider.migrateDeprecatedModels()
-  await security.bootstrapKeys()
+  provider.sanitizeSlots()
+  promptStore.sanitizeJudge()
 })

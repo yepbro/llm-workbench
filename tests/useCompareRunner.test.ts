@@ -26,9 +26,8 @@ describe('useCompareRunner', () => {
 
     const providerStore = useProviderStore()
     providerStore.selectedModels = [
-      { slotId: 'slot-1', provider: 'openai', modelId: 'gpt-4o-mini' },
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' },
     ]
-    providerStore.setApiKey('openai', 'sk-test')
   })
 
   afterEach(() => {
@@ -88,8 +87,8 @@ describe('useCompareRunner', () => {
     promptStore.userPrompt = 'What is the weather?'
     promptStore.setResponses([{
       slotId: 'slot-1',
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       content: '{"name":"get_weather","arguments":{"city":"Madrid"}}',
       status: 'done',
       metrics: { latencyMs: 10, ttftMs: 5, inputTokens: 1, outputTokens: 1, costUsd: 0 },
@@ -136,8 +135,8 @@ describe('useCompareRunner', () => {
     const promptStore = usePromptStore()
     promptStore.setResponses([{
       slotId: 'slot-1',
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       content: '{"name":"get_weather","arguments":{"city":"Madrid"}}',
       status: 'done',
       metrics: { latencyMs: 10, ttftMs: 5, inputTokens: 1, outputTokens: 1, costUsd: 0 },
@@ -168,7 +167,7 @@ describe('useCompareRunner', () => {
     }]
     bulkProgress.value = 'Finished 1 rows'
     bulkJudgeAggregates.value = [{
-      modelId: 'gpt-4o-mini',
+      modelId: 'glm-5.3-flash',
       count: 1,
       scoredCount: 1,
       meanScore: 4,
@@ -200,8 +199,8 @@ describe('useCompareRunner', () => {
     const promptStore = usePromptStore()
     promptStore.judge = {
       enabled: true,
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       scale: 5,
       passThreshold: 3,
       rubrics: [{
@@ -248,8 +247,8 @@ describe('useCompareRunner', () => {
     const promptStore = usePromptStore()
     promptStore.judge = {
       enabled: true,
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       scale: 5,
       passThreshold: 3,
       rubrics: [{ id: 'r1', name: 'Accuracy', description: 'x', enabled: true }],
@@ -271,8 +270,8 @@ describe('useCompareRunner', () => {
     const promptStore = usePromptStore()
     promptStore.judge = {
       enabled: true,
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       scale: 5,
       rubrics: [{ id: 'r1', name: 'Accuracy', description: 'x', enabled: false }],
     }
@@ -291,12 +290,13 @@ describe('useCompareRunner', () => {
     })
 
     const providerStore = useProviderStore()
-    providerStore.setApiKey('openai', 'sk-test')
     const promptStore = usePromptStore()
+    // Air-gapped mode makes every cloud provider (incl. the judge) unconfigured.
+    providerStore.setAirGapped(true)
     promptStore.judge = {
       enabled: true,
-      provider: 'anthropic',
-      modelId: 'claude-3-5-haiku-20241022',
+      provider: 'openrouter',
+      modelId: 'z-ai/glm-5.3-flash',
       scale: 5,
       rubrics: [{ id: 'r1', name: 'Accuracy', description: 'x', enabled: true }],
     }
@@ -327,8 +327,8 @@ describe('useCompareRunner', () => {
     promptStore.userPrompt = 'Q {{topic}}'
     promptStore.judge = {
       enabled: true,
-      provider: 'openai',
-      modelId: 'gpt-4o-mini',
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
       scale: 5,
       passThreshold: 3,
       rubrics: [{ id: 'r-bulk', name: 'Accuracy', description: 'x', enabled: true }],

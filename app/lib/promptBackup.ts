@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import * as v from 'valibot'
+import { PROVIDER_IDS } from '~/config/providers'
 import { isSecretFrontmatterKey } from '~/lib/promptSecrets'
 import {
   PROMPT_BACKUP_VERSION,
@@ -41,7 +42,7 @@ export class PromptBackupError extends Error {
   }
 }
 
-const PROVIDERS: ProviderId[] = ['openai', 'anthropic', 'gemini', 'groq', 'ollama', 'lmstudio']
+const PROVIDERS: ProviderId[] = [...PROVIDER_IDS]
 const STATUSES: StreamStatus[] = ['idle', 'streaming', 'done', 'error', 'cancelled']
 
 function scrubVariables(variables: PromptVariables | undefined): PromptVariables {

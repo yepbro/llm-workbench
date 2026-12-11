@@ -3,7 +3,7 @@
 
 import { defineStore } from 'pinia'
 import type { ProviderId, ProviderModel } from '~/types/llm'
-import { PROVIDER_MODELS } from '~/lib/providerModels'
+import { PROVIDERS, PROVIDER_IDS, findModel } from '~/config/providers'
 import { discoverOllamaModels, staticOllamaModels } from '~/lib/ollamaModels'
 import {
   assertAirGappedUrl,
@@ -30,25 +30,24 @@ export const useLocalDiscoveryStore = defineStore('provider-local', {
 
   getters: {
     modelsByProvider(): Record<ProviderId, ProviderModel[]> {
-      const base = PROVIDER_MODELS.reduce<Record<ProviderId, ProviderModel[]>>((acc, model) => {
-        if (!acc[model.provider]) acc[model.provider] = []
-        acc[model.provider].push(model)
-        return acc
-      }, {} as Record<ProviderId, ProviderModel[]>)
+      const base = {} as Record<ProviderId, ProviderModel[]>
+      for (const p of PROVIDERS) {
+        base[p.id] = [...p.models]
+      }
       base.ollama = this.discoveredOllamaModels ?? staticOllamaModels()
       base.lmstudio = this.discoveredLmStudioModels ?? []
       return base
     },
 
     availableProviders(): ProviderId[] {
-      const all: ProviderId[] = ['openai', 'anthropic', 'gemini', 'groq', 'ollama', 'lmstudio']
+      const all: ProviderId[] = [...PROVIDER_IDS]
       if (!this.airGapped) return all
       return all.filter(p => !isCloudProvider(p))
     },
 
     getModel(): (modelId: string) => ProviderModel | undefined {
       return (modelId: string) =>
-        PROVIDER_MODELS.find(m => m.id === modelId)
+        findModel(modelId)
         ?? this.discoveredOllamaModels?.find(m => m.id === modelId)
         ?? this.discoveredLmStudioModels?.find(m => m.id === modelId)
     },

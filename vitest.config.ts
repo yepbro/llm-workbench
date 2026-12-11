@@ -11,6 +11,13 @@ export default defineConfig({
   plugins: [vue()],
   define: {
     'import.meta.client': true,
+    // Match the nuxt.config.ts build-time define so registry key resolution
+    // works under unit tests (offline guard blocks network anyway).
+    __PROVIDER_KEYS__: JSON.stringify({
+      ZAI_API_KEY: 'test-zai-key',
+      OPENCODE_API_KEY: 'test-go-key',
+      OPENROUTER_API_KEY: 'test-or-key',
+    }),
   },
   resolve: {
     alias: {
@@ -30,6 +37,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
       include: [
+        'app/config/**/*.ts',
         'app/lib/**/*.ts',
         'app/composables/**/*.ts',
         'app/stores/**/*.ts',
