@@ -152,3 +152,57 @@
   4 (`slice(0, 4)`) — slots 5–8 would have silently vanished on reload;
   fixed to `MAX_SLOTS` with a regression test, plus bounded loops in tests.
 - **Checks:** lint, typecheck, 372/372 unit tests green.
+
+## D-009 — User Data prompt field
+
+- **Context:** The user wanted a dedicated "User Data" textarea under the
+  User Prompt — reference content sharing the dynamic-variable pool.
+- **Decision (branch `feature/user-data-field`):**
+  - `usePromptStore` gains `userData`; `detectVariables` scans all three
+    fields; `interpolatedUserMessage` composes user prompt + trimmed
+    interpolated data with a blank-line separator (empty/whitespace data is
+    dropped).
+  - Data travels as part of the user message (after the prompt), so provider
+    request shapes, proxy and exporters stay untouched; token estimates
+    include it.
+  - Persisted everywhere prompts are: saved prompts + revisions
+    (`SavedPromptDraft.userData`), history entries, `.prompt` files
+    (`## User Data` body section, optional — old files parse unchanged).
+  - Compare exports (SDK/cURL/etc.) use the composed user message.
+- **Checks:** lint, typecheck, 377/377 unit tests green.
+
+## D-009 — User Data prompt field
+
+- **Context:** The user wanted a dedicated "User Data" textarea under the
+  User Prompt — reference content sharing the dynamic-variable pool.
+- **Decision (branch `feature/user-data-field`):**
+  - `usePromptStore` gains `userData`; `detectVariables` scans all three
+    fields; `interpolatedUserMessage` composes user prompt + trimmed
+    interpolated data with a blank-line separator (empty/whitespace data is
+    dropped).
+  - Data travels as part of the user message (after the prompt), so provider
+    request shapes, proxy and exporters stay untouched; token estimates
+    include it.
+  - Persisted everywhere prompts are: saved prompts + revisions
+    (`SavedPromptDraft.userData`), history entries, `.prompt` files
+    (`## User Data` body section, optional — old files parse unchanged).
+    `.prompt` parsing is strictly ordered: `## System`, `## User`,
+    `## User Data` — everything after the User Data heading is data, so
+    `## System`/`## User` lines inside pasted documents cannot corrupt
+    earlier sections. Sections inside the User Prompt itself remain a
+    format limitation.
+  - Compare exports (SDK/cURL/etc.) use the composed user message.
+  - LLM-as-a-Judge: with no `input`/`question` variable set, the judge's
+    input resolves to the composed user message — the evaluator sees the
+    same reference data the candidates saw. Intentional; judge prompt
+    tokens grow accordingly.
+- **Review:** one round (deepseek-v4.1-flash), verdict FAIL on P0-1 — JSON
+  backup scrubbers dropped `userData` on export AND import (silent data
+  loss on restore). Fixed all three scrubbers + revision snapshot carries
+  outgoing `userData`; also fixed: History-page `.prompt` download dropped
+  the field, tool-call follow-up lost the data block, diff view ignored
+  data-only edits (new `User Data` diff view), strict `.prompt` section
+  parsing, RAG branch composes via `composeUserMessage` (so
+  `{{rag_context}}` in data interpolates with prepared variables), bounded
+  test loops, backup round-trip + run-path regression tests.
+- **Checks:** lint, typecheck, 381/381 unit tests green.

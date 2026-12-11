@@ -146,6 +146,7 @@ function scrubHistoryEntry(raw: unknown): ExecutionHistoryEntry | null {
     id: item.id,
     systemPrompt: item.systemPrompt,
     userPrompt: item.userPrompt,
+    userData: typeof item.userData === 'string' ? item.userData : undefined,
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     models,
     responses,
@@ -162,6 +163,7 @@ function scrubRevision(raw: unknown): PromptRevision | null {
     version: typeof item.version === 'number' ? item.version : 1,
     systemPrompt: item.systemPrompt,
     userPrompt: item.userPrompt,
+    userData: typeof item.userData === 'string' ? item.userData : undefined,
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     generation: scrubGeneration(item.generation as GenerationParams | undefined),
     savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date().toISOString(),
@@ -188,6 +190,7 @@ function scrubSavedPrompt(raw: unknown): SavedPrompt | null {
     version: typeof item.version === 'number' ? item.version : 1,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
+    userData: typeof item.userData === 'string' ? item.userData : undefined,
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     model: typeof item.model === 'string' ? item.model : undefined,
     provider,
@@ -314,6 +317,7 @@ export interface SavedPromptDraft {
   userPrompt: string
   variables: PromptVariables
   generation: GenerationParams
+  userData?: string
 }
 
 export interface UpsertSavedPromptResult {
@@ -344,6 +348,7 @@ export function upsertSavedPrompt(
           userPrompt: existing.userPrompt,
           variables: { ...(existing.variables ?? {}) },
           generation: existing.generation,
+          userData: existing.userData,
           savedAt: existing.updatedAt,
         },
       ],
@@ -351,6 +356,7 @@ export function upsertSavedPrompt(
       userPrompt: draft.userPrompt,
       variables: { ...draft.variables },
       generation: { ...draft.generation },
+      userData: draft.userData ?? existing.userData,
       model: meta.model ?? existing.model,
       provider: meta.provider ?? existing.provider,
       tags,
@@ -376,6 +382,7 @@ export function upsertSavedPrompt(
     model: meta.model,
     provider: meta.provider,
     generation: { ...draft.generation },
+    userData: draft.userData,
     revisions: [],
   }
   return {

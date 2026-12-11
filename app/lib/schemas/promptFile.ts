@@ -83,6 +83,7 @@ export const promptFileDataSchema = v.pipe(
     max_tokens: v.optional(v.unknown()),
     maxTokens: v.optional(v.unknown()),
     variables: v.optional(v.unknown()),
+    userData: v.optional(v.unknown()),
     systemPrompt: v.string(),
     userPrompt: v.string(),
   }),
@@ -104,6 +105,7 @@ export const promptFileDataSchema = v.pipe(
       variables: v.parse(variablesField, matter.variables),
       systemPrompt: matter.systemPrompt,
       userPrompt: matter.userPrompt,
+      userData: v.parse(optionalString, matter.userData),
     }
   }),
 )

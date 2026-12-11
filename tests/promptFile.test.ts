@@ -90,6 +90,40 @@ Do the thing
     expect(isSecretFrontmatterKey('max_tokens')).toBe(false)
   })
 
+  it('round-trips a User Data section through serialize and parse', () => {
+    const markdown = serializePromptFile({
+      name: 'with-data',
+      variables: { topic: 'quantum' },
+      systemPrompt: 'Sys',
+      userPrompt: 'Explain {{topic}}.',
+      userData: 'Wiki excerpt about {{topic}}',
+    })
+    expect(markdown).toContain('## User Data')
+
+    const parsed = parsePromptFile(markdown)
+    expect(parsed.userData).toBe('Wiki excerpt about {{topic}}')
+    expect(parsed.userPrompt).toBe('Explain {{topic}}.')
+  })
+
+  it('parses files without a User Data section', () => {
+    const parsed = parsePromptFile([
+      '---',
+      'variables:',
+      '  - topic',
+      '---',
+      '## System',
+      '',
+      'Sys',
+      '',
+      '## User',
+      '',
+      'Explain.',
+      '',
+    ].join('\n'))
+    expect(parsed.userData).toBeUndefined()
+    expect(parsed.userPrompt).toBe('Explain.')
+  })
+
   it('treats a file without frontmatter as the user prompt', () => {
     const parsed = parsePromptFile('Just a user prompt with {{name}}')
     expect(parsed.userPrompt).toBe('Just a user prompt with {{name}}')

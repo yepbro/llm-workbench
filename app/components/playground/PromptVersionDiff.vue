@@ -6,7 +6,7 @@ import { diffLines, formatPromptForDiff } from '~/lib/promptDiff'
 const promptStore = usePromptStore()
 
 const selectedId = ref('')
-const view = ref<'combined' | 'system' | 'user'>('combined')
+const view = ref<'combined' | 'system' | 'user' | 'data'>('combined')
 
 const selected = computed(() =>
   promptStore.promptSnapshots.find(s => s.id === selectedId.value) ?? promptStore.promptSnapshots[0],
@@ -25,7 +25,8 @@ watch(
 const currentText = computed(() => {
   if (view.value === 'system') return promptStore.systemPrompt
   if (view.value === 'user') return promptStore.userPrompt
-  return formatPromptForDiff(promptStore.systemPrompt, promptStore.userPrompt)
+  if (view.value === 'data') return promptStore.userData
+  return formatPromptForDiff(promptStore.systemPrompt, promptStore.userPrompt, promptStore.userData)
 })
 
 const previousText = computed(() => {
@@ -33,7 +34,8 @@ const previousText = computed(() => {
   if (!snap) return ''
   if (view.value === 'system') return snap.systemPrompt
   if (view.value === 'user') return snap.userPrompt
-  return formatPromptForDiff(snap.systemPrompt, snap.userPrompt)
+  if (view.value === 'data') return snap.userData ?? ''
+  return formatPromptForDiff(snap.systemPrompt, snap.userPrompt, snap.userData)
 })
 
 const hunks = computed(() => diffLines(previousText.value, currentText.value))
@@ -66,9 +68,10 @@ const hunks = computed(() => diffLines(previousText.value, currentText.value))
             v-model="view"
             class="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
           >
-            <option value="combined">System + User</option>
+            <option value="combined">System + User + Data</option>
             <option value="system">System</option>
             <option value="user">User</option>
+            <option value="data">User Data</option>
           </select>
         </label>
       </div>

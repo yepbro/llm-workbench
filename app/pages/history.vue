@@ -26,6 +26,7 @@ function downloadSavedPrompt(prompt: SavedPrompt) {
     variables: { ...(prompt.variables ?? {}) },
     systemPrompt: prompt.systemPrompt,
     userPrompt: prompt.userPrompt,
+    userData: prompt.userData,
   })
   const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
   const url = URL.createObjectURL(blob)

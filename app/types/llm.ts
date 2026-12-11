@@ -133,6 +133,8 @@ export interface PromptFileData {
   variables: PromptVariables
   systemPrompt: string
   userPrompt: string
+  /** Reference data appended after the user prompt at run time. */
+  userData?: string
 }
 
 export interface PromptRevision {
@@ -142,6 +144,7 @@ export interface PromptRevision {
   variables: PromptVariables
   generation?: GenerationParams
   savedAt: string
+  userData?: string
 }
 
 export interface PromptSnapshot {
@@ -151,6 +154,7 @@ export interface PromptSnapshot {
   systemPrompt: string
   userPrompt: string
   variables: PromptVariables
+  userData?: string
 }
 
 export interface SavedPrompt {
@@ -167,6 +171,7 @@ export interface SavedPrompt {
   provider?: ProviderId
   generation?: GenerationParams
   revisions: PromptRevision[]
+  userData?: string
 }
 
 export interface ExecutionHistoryEntry {
@@ -175,6 +180,7 @@ export interface ExecutionHistoryEntry {
   userPrompt: string
   variables: PromptVariables
   models: SelectedModel[]
+  userData?: string
   responses: ModelResponse[]
   createdAt: string
   assertionSummary?: AssertionSummary

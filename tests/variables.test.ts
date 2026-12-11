@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { detectVariables, interpolateVariables, syncVariableKeys } from '../app/lib/variables'
+import { composeUserMessage, detectVariables, interpolateVariables, syncVariableKeys } from '../app/lib/variables'
 
 describe('variables', () => {
   it('detects unique variable names from prompts', () => {
@@ -29,5 +29,23 @@ describe('variables', () => {
   it('syncs new variable keys with empty defaults', () => {
     const synced = syncVariableKeys(['topic', 'audience'], { topic: 'AI' })
     expect(synced).toEqual({ topic: 'AI', audience: '' })
+  })
+
+  it('detects variables from user data as well', () => {
+    const vars = detectVariables(
+      'You help {{audience}}.',
+      'Explain {{topic}}.',
+      'Reference: {{dataset}} for {{audience}}.',
+    )
+    expect(vars).toEqual(['audience', 'topic', 'dataset'])
+  })
+
+  it('composeUserMessage appends non-empty data and interpolates it', () => {
+    expect(composeUserMessage('Explain {{topic}}.', '', { topic: 'quantum' }))
+      .toBe('Explain quantum.')
+    expect(composeUserMessage('Explain {{topic}}.', 'Data: {{dataset}}', { topic: 'quantum', dataset: 'wiki' }))
+      .toBe('Explain quantum.\n\nData: wiki')
+    // Whitespace-only data is dropped.
+    expect(composeUserMessage('Hi.', '   ', {})).toBe('Hi.')
   })
 })

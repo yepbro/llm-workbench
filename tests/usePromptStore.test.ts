@@ -39,6 +39,28 @@ describe('usePromptStore', () => {
     store.setVariable('role', 'students')
     expect(store.interpolatedUserPrompt).toBe('Hello Ada')
     expect(store.interpolatedSystemPrompt).toBe('Speak to students')
+
+    // User Data shares the variable pool and appends to the user message.
+    store.userData = 'Reference: {{name}} docs'
+    expect(store.detectedVariables).toEqual(expect.arrayContaining(['name', 'role']))
+    expect(store.interpolatedUserData).toBe('Reference: Ada docs')
+    expect(store.interpolatedUserMessage).toBe('Hello Ada\n\nReference: Ada docs')
+
+    store.userData = '   '
+    expect(store.interpolatedUserMessage).toBe('Hello Ada')
+  })
+
+  it('applyPromptFile restores userData', () => {
+    const store = usePromptStore()
+    store.applyPromptFile({
+      name: 'demo',
+      variables: { topic: 'quantum' },
+      systemPrompt: 'Sys',
+      userPrompt: 'Explain {{topic}}.',
+      userData: 'Wiki excerpt about {{topic}}',
+    })
+    expect(store.userData).toBe('Wiki excerpt about {{topic}}')
+    expect(store.interpolatedUserData).toBe('Wiki excerpt about quantum')
   })
 
   it('updates responses and records history', () => {

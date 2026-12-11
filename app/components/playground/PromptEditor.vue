@@ -4,7 +4,7 @@
 const promptStore = usePromptStore()
 
 watch(
-  () => [promptStore.systemPrompt, promptStore.userPrompt],
+  () => [promptStore.systemPrompt, promptStore.userPrompt, promptStore.userData],
   () => promptStore.syncVariablesFromPrompts(),
   { immediate: true },
 )
@@ -29,6 +29,17 @@ watch(
       />
       <p class="mt-1.5 text-xs text-muted-foreground">
         Use <code class="rounded bg-muted px-1">{<!-- -->{variable_name}}</code> for dynamic variables.
+      </p>
+    </div>
+    <div>
+      <UiLabel class="mb-1.5 block">User Data</UiLabel>
+      <UiTextarea
+        v-model="promptStore.userData"
+        placeholder="Reference data for the prompt — supports {{variables}}..."
+        :rows="4"
+      />
+      <p class="mt-1.5 text-xs text-muted-foreground">
+        Same <code class="rounded bg-muted px-1">{<!-- -->{variable_name}}</code> dynamic variables as the prompts; appended to the user message on Run.
       </p>
     </div>
   </div>

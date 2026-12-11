@@ -63,6 +63,10 @@ export function serializePromptFile(data: PromptFileData): string {
   }
 
   lines.push('---', '', '## System', '', data.systemPrompt ?? '', '', '## User', '', data.userPrompt ?? '', '')
+  const userData = data.userData?.trim()
+  if (userData) {
+    lines.push('## User Data', '', userData, '')
+  }
   return lines.join('\n')
 }
 
@@ -73,12 +77,13 @@ export function parsePromptFile(markdown: string): PromptFileData {
   const body = match?.[2] ?? source
 
   const matter = stripSecretKeys(parseYamlMap(rawMatter))
-  const { systemPrompt, userPrompt } = parsePromptBody(body)
+  const { systemPrompt, userPrompt, userData } = parsePromptBody(body)
 
   const result = v.safeParse(promptFileDataSchema, {
     ...matter,
     systemPrompt,
     userPrompt,
+    userData,
   })
   if (!result.success) {
     throw new PromptFileError(firstSchemaIssue(result.issues))
@@ -86,17 +91,14 @@ export function parsePromptFile(markdown: string): PromptFileData {
   return result.output
 }
 
-function parsePromptBody(body: string): { systemPrompt: string; userPrompt: string } {
+function parsePromptBody(body: string): { systemPrompt: string; userPrompt: string; userData?: string } {
   const text = body.replace(/^\s+/, '')
-  const headingRe = /^##[ \t]+(System|User)[ \t]*$/gim
-  const hits: { kind: 'system' | 'user'; start: number; contentStart: number }[] = []
+  const headingRe = /^##[ \t]+(System|User(?:[ \t]+Data)?)[ \t]*$/gim
+  const hits: { kind: 'system' | 'user' | 'user data'; start: number; contentStart: number }[] = []
   let match = headingRe.exec(text)
   while (match) {
-    hits.push({
-      kind: match[1]!.toLowerCase() as 'system' | 'user',
-      start: match.index,
-      contentStart: match.index + match[0].length,
-    })
+    const kind = match[1]!.toLowerCase().replace(/\s+/g, ' ') as 'system' | 'user' | 'user data'
+    hits.push({ kind, start: match.index, contentStart: match.index + match[0].length })
     match = headingRe.exec(text)
   }
 
@@ -104,16 +106,32 @@ function parsePromptBody(body: string): { systemPrompt: string; userPrompt: stri
     return { systemPrompt: '', userPrompt: text.trim() }
   }
 
-  let systemPrompt = ''
-  let userPrompt = ''
-  for (let i = 0; i < hits.length; i++) {
-    const hit = hits[i]!
-    const end = hits[i + 1]?.start ?? text.length
-    const content = text.slice(hit.contentStart, end).replace(/^\r?\n*/, '').replace(/\s+$/, '')
-    if (hit.kind === 'system') systemPrompt = content
-    else userPrompt = content
+  // Strict section order: first ## System, then the first ## User after it,
+  // then the first ## User Data after that. Everything following the
+  // User Data heading is data — pasted documents containing '## System' or
+  // '## User' lines cannot corrupt earlier sections.
+  let systemHit = null as (typeof hits)[number] | null
+  let userHit = null as (typeof hits)[number] | null
+  let dataHit = null as (typeof hits)[number] | null
+  for (const hit of hits) {
+    if (hit.kind === 'system' && !systemHit && !userHit) systemHit = hit
+    else if (hit.kind === 'user' && systemHit && !userHit && hit.start > systemHit.start) userHit = hit
+    else if (hit.kind === 'user data' && systemHit && userHit && !dataHit && hit.start > userHit.start) dataHit = hit
   }
-  return { systemPrompt, userPrompt }
+
+  const slice = (from: number, to?: number): string =>
+    text.slice(from, to ?? text.length).replace(/^\r?\n*/, '').replace(/\s+$/, '')
+
+  if (!systemHit) {
+    return { systemPrompt: '', userPrompt: text.trim() }
+  }
+  const systemPrompt = slice(systemHit.contentStart, userHit?.start)
+  if (!userHit) {
+    return { systemPrompt, userPrompt: '' }
+  }
+  const userPrompt = slice(userHit.contentStart, dataHit?.start)
+  const userData = dataHit ? slice(dataHit.contentStart) || undefined : undefined
+  return { systemPrompt, userPrompt, userData }
 }
 
 function stripSecretKeys(input: Record<string, YamlValue>): Record<string, YamlValue> {

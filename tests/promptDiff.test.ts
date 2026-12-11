@@ -18,6 +18,12 @@ describe('promptDiff', () => {
     expect(formatPromptForDiff('sys', 'user')).toBe('## System\nsys\n\n## User\nuser')
   })
 
+  it('formats the User Data section only when non-empty', () => {
+    expect(formatPromptForDiff('sys', 'user', '  ')).toBe('## System\nsys\n\n## User\nuser')
+    expect(formatPromptForDiff('sys', 'user', 'reference text'))
+      .toBe('## System\nsys\n\n## User\nuser\n\n## User Data\nreference text')
+  })
+
   it('pairs remove/add hunks into split rows', () => {
     const rows = toSplitDiffRows([
       { kind: 'equal', text: 'same' },

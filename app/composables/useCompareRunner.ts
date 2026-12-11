@@ -22,7 +22,7 @@ import { injectToolsIntoSystemPrompt } from '~/lib/mcp/signatures'
 import { buildToolFollowUpMessages, flattenMessagesForLegacyPrompt } from '~/lib/toolCall'
 import { findModel } from '~/config/providers'
 import { buildMetrics, createInitialMetrics } from '~/lib/streamMetrics'
-import { interpolateVariables } from '~/lib/variables'
+import { composeUserMessage, interpolateVariables } from '~/lib/variables'
 import type { JudgeAggregate, JudgeResult, ModelResponse, PromptVariables } from '~/types/llm'
 
 export function useCompareRunner() {
@@ -66,7 +66,7 @@ export function useCompareRunner() {
 
   function createEmptyResponse(slotId: string, provider: ModelResponse['provider'], modelId: string): ModelResponse {
     const model = findModel(modelId, provider)
-    const inputText = promptStore.interpolatedSystemPrompt + promptStore.interpolatedUserPrompt
+    const inputText = promptStore.interpolatedSystemPrompt + promptStore.interpolatedUserMessage
     const inputTokens = estimateTokens(inputText)
 
     return {
@@ -316,7 +316,7 @@ export function useCompareRunner() {
     const queryText = interpolateVariables(promptStore.userPrompt, baseVars)
     let prompts = {
       systemPrompt: promptStore.interpolatedSystemPrompt,
-      userPrompt: promptStore.interpolatedUserPrompt,
+      userPrompt: promptStore.interpolatedUserMessage,
     }
 
     if (ragStore.enabled && ragStore.chunks.length) {
@@ -328,7 +328,7 @@ export function useCompareRunner() {
       })
       prompts = {
         systemPrompt: interpolateVariables(prepared.systemPrompt, prepared.variables),
-        userPrompt: interpolateVariables(prepared.userPrompt, prepared.variables),
+        userPrompt: composeUserMessage(prepared.userPrompt, promptStore.userData, prepared.variables),
       }
     }
 
@@ -386,7 +386,7 @@ export function useCompareRunner() {
 
     const messages = buildToolFollowUpMessages({
       systemPrompt: promptStore.interpolatedSystemPrompt,
-      userPrompt: promptStore.interpolatedUserPrompt,
+      userPrompt: promptStore.interpolatedUserMessage,
       assistantContent: payload.assistantContent,
       toolName: payload.toolName,
       mockResultJson: payload.mockResultJson,
@@ -464,7 +464,7 @@ export function useCompareRunner() {
       const vars: PromptVariables = caseResult.variables
       const prompts = {
         systemPrompt: interpolateVariables(promptStore.systemPrompt, vars),
-        userPrompt: interpolateVariables(promptStore.userPrompt, vars),
+        userPrompt: composeUserMessage(promptStore.userPrompt, promptStore.userData, vars),
       }
 
       const modelResults = await Promise.all(

@@ -3,8 +3,8 @@
 
 import type { PromptVariables } from '~/types/llm'
 
-export function detectVariables(systemPrompt: string, userPrompt: string): string[] {
-  const text = `${systemPrompt}\n${userPrompt}`
+export function detectVariables(systemPrompt: string, userPrompt: string, userData = ''): string[] {
+  const text = `${systemPrompt}\n${userPrompt}\n${userData}`
   const matches = text.match(/\{\{(\w+)\}\}/g) ?? []
   return [...new Set(matches.map(m => m.slice(2, -2)))]
 }
@@ -22,4 +22,18 @@ export function syncVariableKeys(
     if (!(name in next)) next[name] = ''
   }
   return next
+}
+
+/**
+ * Compose the final user message: interpolated prompt plus the interpolated
+ * User Data block (when non-empty) after a blank line separator.
+ */
+export function composeUserMessage(
+  userPrompt: string,
+  userData: string,
+  variables: PromptVariables,
+): string {
+  const user = interpolateVariables(userPrompt, variables)
+  const data = interpolateVariables(userData, variables).trim()
+  return data ? `${user}\n\n${data}` : user
 }

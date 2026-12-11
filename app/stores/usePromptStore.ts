@@ -9,7 +9,7 @@ import {
   type PromptBackupMode,
 } from '~/lib/promptBackup'
 import { parsePromptFile, serializePromptFile } from '~/lib/promptFile'
-import { detectVariables, interpolateVariables, syncVariableKeys } from '~/lib/variables'
+import { composeUserMessage, detectVariables, interpolateVariables, syncVariableKeys } from '~/lib/variables'
 import { getProvider } from '~/config/providers'
 import type {
   ExecutionHistoryEntry,
@@ -38,6 +38,7 @@ export const usePromptStore = defineStore('prompt', {
   state: () => ({
     systemPrompt: 'You are a helpful assistant.',
     userPrompt: 'Explain {{topic}} in simple terms for a {{audience}}.',
+    userData: '',
     variables: { topic: 'quantum computing', audience: 'beginner' } as PromptVariables,
     responses: [] as ModelResponse[],
     isRunning: false,
@@ -51,7 +52,7 @@ export const usePromptStore = defineStore('prompt', {
 
   getters: {
     detectedVariables(state): string[] {
-      return detectVariables(state.systemPrompt, state.userPrompt)
+      return detectVariables(state.systemPrompt, state.userPrompt, state.userData)
     },
 
     promptSnapshots(state): PromptSnapshot[] {
@@ -64,6 +65,7 @@ export const usePromptStore = defineStore('prompt', {
           systemPrompt: prompt.systemPrompt,
           userPrompt: prompt.userPrompt,
           variables: { ...(prompt.variables ?? {}) },
+          userData: prompt.userData ?? '',
         })
         for (const revision of prompt.revisions ?? []) {
           snapshots.push({
@@ -73,6 +75,7 @@ export const usePromptStore = defineStore('prompt', {
             systemPrompt: revision.systemPrompt,
             userPrompt: revision.userPrompt,
             variables: { ...revision.variables },
+            userData: revision.userData ?? '',
           })
         }
       }
@@ -84,6 +87,7 @@ export const usePromptStore = defineStore('prompt', {
           systemPrompt: entry.systemPrompt,
           userPrompt: entry.userPrompt,
           variables: { ...entry.variables },
+          userData: entry.userData ?? '',
         })
       }
       return snapshots
@@ -95,6 +99,15 @@ export const usePromptStore = defineStore('prompt', {
 
     interpolatedUserPrompt(state): string {
       return interpolateVariables(state.userPrompt, state.variables)
+    },
+
+    interpolatedUserData(state): string {
+      return interpolateVariables(state.userData, state.variables).trim()
+    },
+
+    /** Final user message: interpolated prompt + User Data block appended. */
+    interpolatedUserMessage(state): string {
+      return composeUserMessage(state.userPrompt, state.userData, state.variables)
     },
   },
 
@@ -124,6 +137,7 @@ export const usePromptStore = defineStore('prompt', {
         systemPrompt: this.systemPrompt,
         userPrompt: this.userPrompt,
         variables: { ...this.variables },
+        userData: this.userData,
         models,
         responses: JSON.parse(JSON.stringify(responses)),
         createdAt: new Date().toISOString(),
@@ -203,6 +217,7 @@ export const usePromptStore = defineStore('prompt', {
           userPrompt: this.userPrompt,
           variables: this.variables,
           generation: this.generation,
+          userData: this.userData,
         },
         name,
         tags,
@@ -218,6 +233,7 @@ export const usePromptStore = defineStore('prompt', {
       if (!prompt) return
       this.systemPrompt = prompt.systemPrompt
       this.userPrompt = prompt.userPrompt
+      this.userData = prompt.userData ?? ''
       this.variables = { ...(prompt.variables ?? {}) }
       this.generation = { ...(prompt.generation ?? {}) }
       this.syncVariablesFromPrompts()
@@ -228,6 +244,7 @@ export const usePromptStore = defineStore('prompt', {
       if (!entry) return
       this.systemPrompt = entry.systemPrompt
       this.userPrompt = entry.userPrompt
+      this.userData = entry.userData ?? ''
       this.variables = { ...entry.variables }
       this.responses = JSON.parse(JSON.stringify(entry.responses))
     },
@@ -250,12 +267,14 @@ export const usePromptStore = defineStore('prompt', {
         variables: { ...this.variables },
         systemPrompt: this.systemPrompt,
         userPrompt: this.userPrompt,
+        userData: this.userData,
       })
     },
 
     applyPromptFile(data: PromptFileData) {
       this.systemPrompt = data.systemPrompt
       this.userPrompt = data.userPrompt
+      this.userData = data.userData ?? ''
       this.variables = { ...data.variables }
       this.generation = { ...(data.generation ?? {}) }
       this.syncVariablesFromPrompts()

@@ -77,6 +77,27 @@ describe('promptBackup', () => {
     expect(parsed.savedPrompts[0]?.generation).toEqual({ temperature: 0.4, maxTokens: 256 })
   })
 
+  it('carries userData through export and parse for history, saved prompts, and revisions', () => {
+    const history = historyEntry('h1')
+    history.userData = 'Reference {{topic}} data'
+    const saved = savedPrompt('s1', 'Demo')
+    saved.userData = 'Saved data block'
+    saved.revisions = [{
+      version: 1,
+      systemPrompt: 'Old sys',
+      userPrompt: 'Old user',
+      variables: { topic: 'old' },
+      savedAt: '2026-09-16T09:15:00.000Z',
+      userData: 'Old data block',
+    }]
+
+    const parsed = parsePromptBackup(serializePromptBackup(createPromptBackup([history], [saved])))
+
+    expect(parsed.history[0]?.userData).toBe('Reference {{topic}} data')
+    expect(parsed.savedPrompts[0]?.userData).toBe('Saved data block')
+    expect(parsed.savedPrompts[0]?.revisions?.[0]?.userData).toBe('Old data block')
+  })
+
   it('rejects invalid JSON and unsupported versions', () => {
     expect(() => parsePromptBackup('{')).toThrow(/invalid json/i)
     expect(() => parsePromptBackup(JSON.stringify({ version: 99, history: [], savedPrompts: [] }))).toThrow(/unsupported/i)
@@ -143,17 +164,19 @@ describe('promptBackup', () => {
       userPrompt: 'user',
       variables: { topic: 'a' },
       generation: { temperature: 0.5 },
+      userData: 'old data block',
     }
     const created = upsertSavedPrompt([], draft, 'Demo', ['tag'], { model: 'glm-5.3-flash', provider: 'zai' }, {
       now: '2026-09-19T00:00:00.000Z',
       createId: () => 'id-1',
     })
     expect(created.prompt.version).toBe(1)
+    expect(created.prompt.userData).toBe('old data block')
     expect(created.savedPrompts).toHaveLength(1)
 
     const bumped = upsertSavedPrompt(
       created.savedPrompts,
-      { ...draft, systemPrompt: 'sys-v2', userPrompt: 'user-v2' },
+      { ...draft, systemPrompt: 'sys-v2', userPrompt: 'user-v2', userData: 'new data block' },
       'Demo',
       [],
       {},
@@ -161,8 +184,11 @@ describe('promptBackup', () => {
     )
     expect(bumped.prompt.version).toBe(2)
     expect(bumped.prompt.systemPrompt).toBe('sys-v2')
+    expect(bumped.prompt.userData).toBe('new data block')
     expect(bumped.prompt.revisions).toHaveLength(1)
     expect(bumped.prompt.revisions[0]?.systemPrompt).toBe('sys')
+    // The outgoing version's User Data survives in the revision snapshot.
+    expect(bumped.prompt.revisions[0]?.userData).toBe('old data block')
     expect(bumped.savedPrompts).toHaveLength(1)
   })
 })

@@ -346,6 +346,38 @@ describe('useCompareRunner', () => {
     expect(bulkJudgeAggregates.value[0]?.meanScore).toBe(4)
   })
 
+  it('runAll appends interpolated User Data to the user message', async () => {
+    const promptStore = usePromptStore()
+    promptStore.userData = 'Context: {{dataset}}'
+    promptStore.setVariable('dataset', 'wiki')
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    const req = streamCompletion.mock.calls[0]?.[0] as { userPrompt?: string }
+    expect(req?.userPrompt).toContain('\n\nContext: wiki')
+    // Store value stays raw (interpolation happens only in the request).
+    expect(promptStore.userData).toBe('Context: {{dataset}}')
+  })
+
+  it('runBulkDataset interpolates row variables inside User Data', async () => {
+    const promptStore = usePromptStore()
+    promptStore.userData = 'Doc: {{doc}}'
+
+    const { runBulkDataset } = useCompareRunner()
+    await runBulkDataset({
+      rows: [{ topic: 'quantum', doc: 'wiki-a' }, { topic: 'other', doc: '   ' }],
+      mapping: { topic: 'topic', doc: 'doc' },
+    })
+
+    const first = streamCompletion.mock.calls[0]?.[0] as { userPrompt?: string }
+    const second = streamCompletion.mock.calls[1]?.[0] as { userPrompt?: string }
+    // Row variables interpolate inside User Data.
+    expect(first?.userPrompt).toContain('Doc: wiki-a')
+    expect(second?.userPrompt).toContain('Doc:')
+    expect(second?.userPrompt).not.toContain('wiki-a')
+  })
+
   it('runAll injects retrieved RAG context into the stream prompt', async () => {
     const { useRagStore } = await import('../app/stores/useRagStore')
     const { embedLocal } = await import('../app/lib/rag')

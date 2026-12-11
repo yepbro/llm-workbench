@@ -13,8 +13,9 @@ export function splitLines(text: string): string[] {
   return text.split('\n')
 }
 
-export function formatPromptForDiff(systemPrompt: string, userPrompt: string): string {
-  return `## System\n${systemPrompt}\n\n## User\n${userPrompt}`
+export function formatPromptForDiff(systemPrompt: string, userPrompt: string, userData?: string): string {
+  const data = userData?.trim()
+  return `## System\n${systemPrompt}\n\n## User\n${userPrompt}${data ? `\n\n## User Data\n${data}` : ''}`
 }
 
 /** Line-level LCS diff for prompt drift highlighting. */
