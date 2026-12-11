@@ -208,4 +208,13 @@
   composition unaffected). Transformer/embedding-related code paths had no
   dedicated dependencies. README features and architecture/roadmap docs
   updated.
-- **Checks:** lint, typecheck, 371/371 unit tests green (RAG suites removed).
+- **Review:** one round (deepseek-v4.1-flash), verdict FAIL on P1-1 — the
+  RAG-branch removal left dead `baseVars`/`queryText` locals that broke the
+  lint gate (missed by a weak pre-commit check, caught by the reviewer who
+  reproduced it against the parent commit). Fixed with the other findings:
+  test-file EOF/blank line, roadmap embeddings/crawl follow-ups dropped,
+  duplicate D-009 block removed, self-closing-input lint warning fixed.
+- **Checks (at merge):** lint (0 errors/0 warnings), typecheck, 371/371
+  unit tests green. Known follow-up: the vitest coverage gate (90%/80%)
+  is already red on `develop` for pre-existing reasons (89.5%/79.4% at
+  this commit's parent) — tracked separately from this task.
