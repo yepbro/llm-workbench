@@ -218,3 +218,20 @@
   unit tests green. Known follow-up: the vitest coverage gate (90%/80%)
   is already red on `develop` for pre-existing reasons (89.5%/79.4% at
   this commit's parent) — tracked separately from this task.
+
+## D-012 — Catalog refreshed with the user-curated model lists
+
+- **Context:** The user supplied exact per-provider model lists; the initial
+  catalog was my best-effort selection.
+- **Decision (branch `feature/registry-catalog-update`):** OpenCode Go 21
+  models, Z.AI narrowed to glm-5.3-flash only, OpenRouter 14 models.
+  Metadata regenerated live from the provider model APIs. Review-driven
+  corrections: vendor names normalized to releasing labs ('Subquadratic',
+  'Meituan (LongCat)'); OpenRouter `releasedAt` now prefers the date suffix
+  of `canonical_slug` over the ingestion `created` timestamp; catalog ids
+  pinned by test; dedupe property (only the Muse Ember 1.1 free pair spans
+  two providers) asserted on the real registry; CHANGELOG updated.
+- **Review:** one round (deepseek-v4.1-flash), verdict PASS — all 35 cloud
+  ids verified against the live APIs byte-for-byte, prices/contexts/dates
+  match, no invented ids, dedupe merges only the intended pair.
+- **Checks:** lint, typecheck, 371/371 unit tests green.

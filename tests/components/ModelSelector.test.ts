@@ -38,11 +38,11 @@ describe('ModelSelector', () => {
     expect(groups).toEqual([...new Set(groups)].sort((a, b) => a.localeCompare(b)))
     expect(groups.length).toBeGreaterThan(0)
 
-    // Two slots: glm-5.3-flash (zai+opencodego+openrouter) → provider select
-    // enabled; llama3.2 (ollama only) → provider select disabled (readonly).
+    // Both default slots (glm-5.3-flash @ zai, llama3.2 @ ollama) are
+    // single-provider models → both provider selects are disabled.
     const providerSelects = wrapper.findAll('[data-testid="provider-select"]')
     expect(providerSelects).toHaveLength(2)
-    expect(providerSelects[0]!.attributes('disabled')).toBeUndefined()
+    expect(providerSelects[0]!.attributes('disabled')).toBeDefined()
     expect(providerSelects[1]!.attributes('disabled')).toBeDefined()
   })
 
@@ -50,7 +50,7 @@ describe('ModelSelector', () => {
     const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
     const providerSelects = wrapper.findAll('[data-testid="provider-select"]')
     const labels = providerSelects[0]!.findAll('option').map(o => o.text())
-    expect(labels).toHaveLength(3) // zai, opencodego, openrouter offer glm-5.3-flash
+    expect(labels).toEqual(['Z.AI (GLM Coding Plan)'])
     expect(labels.some(t => t.includes('Ollama'))).toBe(false)
   })
 
@@ -59,19 +59,21 @@ describe('ModelSelector', () => {
     const store = useProviderStore()
 
     const modelSelect = wrapper.findAll('[data-testid="model-select"]')[0]!
-    const haikuOption = modelSelect.findAll('option').find(o => o.text().includes('Claude Haiku'))!
-    await modelSelect.setValue(haikuOption.element.value)
+    // Muse Ember 1.1 (free) is offered by opencodego AND openrouter (same
+    // vendor + label, different API ids) → the only multi-provider model.
+    const museOption = modelSelect.findAll('option').find(o => o.text().includes('Muse Ember 1.1'))
+    await modelSelect.setValue(museOption!.element.value)
 
-    // First registry provider offering Claude Haiku 5.5 is opencodego.
-    expect(store.selectedModels[0]).toMatchObject({ provider: 'opencodego', modelId: 'claude-haiku-5-5' })
+    expect(store.selectedModels[0]).toMatchObject({ provider: 'opencodego', modelId: 'muse-ember-1.1-free' })
 
     // Switching provider keeps the model and resolves the provider-specific id.
     const providerSelect = wrapper.findAll('[data-testid="provider-select"]')[0]!
+    expect(providerSelect.attributes('disabled')).toBeUndefined()
     await providerSelect.setValue('openrouter')
-    expect(store.selectedModels[0]).toMatchObject({ provider: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' })
+    expect(store.selectedModels[0]).toMatchObject({ provider: 'openrouter', modelId: 'meta/muse-ember-1.1:free' })
 
     const modelSelectAfter = wrapper.findAll('[data-testid="model-select"]')[0]!
-    expect((modelSelectAfter.element as HTMLSelectElement).value).toBe(haikuOption.element.value)
+    expect((modelSelectAfter.element as HTMLSelectElement).value).toBe(museOption!.element.value)
   })
 
   it('derives header and Add visibility from MAX_SLOTS at the boundary', async () => {

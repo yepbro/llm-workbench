@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Provider catalog refreshed: 21 OpenCode Go models, Z.AI narrowed to GLM-5.3-Flash, 14 curated OpenRouter models (prices, context lengths and release dates pulled live from the provider model APIs)
+
 ### Added
 - Per-slot temperature: a compact input next to each selected model (empty = inherit); the Generation card value becomes the default for slots without their own temperature
 - **User Data** block under the User Prompt editor: a third prompt field sharing the same `{{variable}}` pool, appended to the user message on Run; round-trips through saved prompts, revisions, history and `.prompt` files (`## User Data` section)
