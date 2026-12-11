@@ -34,7 +34,7 @@ Browser (SPA, ssr: false)
 | Exporters | `app/lib/exporters/` | Fetch, official SDK, Vercel AI, and LangChain snippets (env keys only) |
 | Proxy | `server/api/stream.post.ts` | Dev/Node stream proxy; fail-closed on invalid input |
 | MCP | `app/lib/mcp/`, `app/stores/useMcpStore.ts`, `server/api/mcp/` | Live MCP tools (HTTP/SSE in browser; stdio via Nitro) |
-| Judge | `app/lib/judge.ts`, `PlaygroundJudgePanel` | Optional LLM-as-a-Judge rubrics on Compare / bulk runs |
+| Judge | `app/lib/judge.ts`, `app/config/judgeModels.ts`, `PlaygroundJudgePanel` | Optional LLM-as-a-Judge rubrics on Compare / bulk runs; evaluator models live in a dedicated catalog, separate from the general pool |
 | i18n | `app/i18n/en.ts` | English message catalog (localization-ready) |
 
 

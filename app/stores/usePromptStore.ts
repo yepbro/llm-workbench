@@ -10,7 +10,7 @@ import {
 } from '~/lib/promptBackup'
 import { parsePromptFile, serializePromptFile } from '~/lib/promptFile'
 import { composeUserMessage, detectVariables, interpolateVariables, syncVariableKeys } from '~/lib/variables'
-import { getProvider } from '~/config/providers'
+import { judgeModelsForProvider, judgeProviders } from '~/config/judgeModels'
 import type {
   ExecutionHistoryEntry,
   GenerationParams,
@@ -303,11 +303,20 @@ export const usePromptStore = defineStore('prompt', {
 
     sanitizeJudge() {
       // Persisted judge config may reference removed providers/models —
-      // validate against the registry and reset to defaults when stale.
-      const cfg = getProvider(this.judge.provider)
-      const valid = !!cfg
-        && (cfg.localDiscovery || cfg.models.some(m => m.id === this.judge.modelId))
-      if (!valid) this.judge = createDefaultJudgeConfig()
+      // re-point only the stale (provider, model) pair so rubrics and
+      // scoring settings survive catalog updates; a full default reset is
+      // the last resort for a catalog with no entries at all.
+      const entries = judgeModelsForProvider(this.judge.provider)
+      if (entries.some(m => m.id === this.judge.modelId)) return
+      const provider = entries.length
+        ? this.judge.provider
+        : judgeProviders()[0] ?? this.judge.provider
+      const modelId = judgeModelsForProvider(provider)[0]?.id
+      if (!modelId) {
+        this.judge = createDefaultJudgeConfig()
+        return
+      }
+      this.judge = { ...this.judge, provider, modelId }
     },
   },
 

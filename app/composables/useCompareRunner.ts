@@ -20,7 +20,8 @@ import {
 } from '~/lib/judge'
 import { injectToolsIntoSystemPrompt } from '~/lib/mcp/signatures'
 import { buildToolFollowUpMessages, flattenMessagesForLegacyPrompt } from '~/lib/toolCall'
-import { findModel } from '~/config/providers'
+import { findModel, type ModelConfig } from '~/config/providers'
+import { findJudgeModel } from '~/config/judgeModels'
 import { buildMetrics, createInitialMetrics } from '~/lib/streamMetrics'
 import { composeUserMessage, interpolateVariables } from '~/lib/variables'
 import type { JudgeAggregate, JudgeResult, ModelResponse, PromptVariables } from '~/types/llm'
@@ -86,6 +87,8 @@ export function useCompareRunner() {
       updateStore?: boolean
       includeMcpTools?: boolean
       sessionId?: string
+      /** Pre-resolved catalog entry (e.g. judge models live outside the general pool). */
+      model?: ModelConfig
     },
   ): Promise<{ content: string, status: ModelResponse['status'], latencyMs: number, error?: string, costUsd: number }> {
     const controller = new AbortController()
@@ -100,9 +103,10 @@ export function useCompareRunner() {
       userPrompt: prompts.userPrompt,
     }
     const inputTokens = estimateTokens(promptsWithTools.systemPrompt + promptsWithTools.userPrompt)
+    const model = options?.model ?? findModel(slot.modelId, slot.provider)
     const baseMetrics = createInitialMetrics(
       inputTokens,
-      calculateCost(findModel(slot.modelId, slot.provider), inputTokens, 0),
+      calculateCost(model, inputTokens, 0),
     )
 
     if (options?.updateStore !== false) {
@@ -126,7 +130,6 @@ export function useCompareRunner() {
       {
         onChunk: (text) => {
           content += text
-          const model = findModel(slot.modelId, slot.provider)
           const outputTokens = estimateTokens(content)
           const metrics = buildMetrics(baseMetrics, {
             outputTokens,
@@ -150,7 +153,6 @@ export function useCompareRunner() {
         },
         onDone: () => {
           status = 'done'
-          const model = findModel(slot.modelId, slot.provider)
           const outputTokens = estimateTokens(content)
           const metrics = buildMetrics(baseMetrics, {
             outputTokens,
@@ -194,7 +196,6 @@ export function useCompareRunner() {
       }
     }
 
-    const model = findModel(slot.modelId, slot.provider)
     const outputTokens = estimateTokens(content)
     const costUsd = calculateCost(model, inputTokens, outputTokens)
 
@@ -256,7 +257,14 @@ export function useCompareRunner() {
         modelId: config.modelId,
       },
       prompts,
-      { updateStore: false, includeMcpTools: false },
+      {
+        updateStore: false,
+        includeMcpTools: false,
+        // Judge models may live outside the general pool — resolve the
+        // catalog entry from the judge list so cost/metrics stay correct.
+        model: findJudgeModel(config.provider, config.modelId)
+          ?? findModel(config.modelId, config.provider),
+      },
     )
 
     if (result.status !== 'done') {

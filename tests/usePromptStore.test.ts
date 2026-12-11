@@ -216,4 +216,49 @@ imported user
     store.addJudgeRubric()
     expect(store.judge.rubrics.at(-1)?.name).toBe('Criterion')
   })
+
+  it('sanitizeJudge keeps a config pointing at a judge-catalog model', () => {
+    const store = usePromptStore()
+    store.patchJudge({ provider: 'openrouter', modelId: 'anthropic/claude-opus-5.5' })
+    store.sanitizeJudge()
+    expect(store.judge.provider).toBe('openrouter')
+    expect(store.judge.modelId).toBe('anthropic/claude-opus-5.5')
+  })
+
+  it('sanitizeJudge re-points stale providers/models and preserves the rest', () => {
+    const store = usePromptStore()
+    store.patchJudge({
+      enabled: true,
+      scale: 10,
+      passThreshold: 7,
+      provider: 'nope' as 'zai',
+      modelId: 'x',
+    })
+    store.addJudgeRubric({ name: 'My rubric', description: 'custom' })
+    store.sanitizeJudge()
+    // Only the stale pair is repaired — scoring settings and rubrics survive.
+    expect(store.judge.provider).toBe('zai')
+    expect(store.judge.modelId).toBe('glm-5.4')
+    expect(store.judge.enabled).toBe(true)
+    expect(store.judge.scale).toBe(10)
+    expect(store.judge.passThreshold).toBe(7)
+    expect(store.judge.rubrics.some(r => r.name === 'My rubric')).toBe(true)
+
+    // glm-5.3-flash is a Compare candidate but not a judge model — the pair
+    // is re-pointed while the provider and rubrics stay.
+    store.patchJudge({ provider: 'zai', modelId: 'glm-5.3-flash' })
+    store.sanitizeJudge()
+    expect(store.judge.provider).toBe('zai')
+    expect(store.judge.modelId).toBe('glm-5.4')
+    expect(store.judge.rubrics.some(r => r.name === 'My rubric')).toBe(true)
+  })
+
+  it('sanitizeJudge re-points configs referencing providers without judge models', () => {
+    const store = usePromptStore()
+    // Old configs could select e.g. OpenCode Go — a provider with no judge catalog.
+    store.patchJudge({ provider: 'opencodego', modelId: 'qwen4-max' })
+    store.sanitizeJudge()
+    expect(store.judge.provider).toBe('zai')
+    expect(store.judge.modelId).toBe('glm-5.4')
+  })
 })

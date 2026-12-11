@@ -235,3 +235,43 @@
   ids verified against the live APIs byte-for-byte, prices/contexts/dates
   match, no invented ids, dedupe merges only the intended pair.
 - **Checks:** lint, typecheck, 371/371 unit tests green.
+
+## D-013 — Separate LLM-as-a-Judge model catalog
+
+- **Context:** The judge panel reused the general pool — the evaluator
+  provider select listed every registry provider and the model select the
+  full provider catalog. The user wants evaluators to come from a dedicated
+  list of strong frontier models that never double as Compare candidates.
+- **Decision (branch `feature/judge-model-catalog`):** New registry
+  `app/config/judgeModels.ts` (`JUDGE_MODELS`, `judgeProviders`,
+  `judgeModelsForProvider`, `findJudgeModel`), deliberately independent of
+  `providers.ts` — a test asserts no judge model id exists in the general
+  pool. Entries: Z.AI `glm-5.4` (label "GLM-5.4 Max"; 1.4/4.4 per 1M, 1M ctx)
+  and OpenRouter `google/gemini-4-neon`, `google/gemini-4-carbon`,
+  `openai/gpt-6.3-astra`, `anthropic/claude-fable-5.2`,
+  `anthropic/claude-opus-5.5` — ids, prices, contexts and dates pulled live
+  from the provider model APIs (OpenRouter canonical_slug date convention
+  per D-012). The user-specified `glm-5.4#max` suffix is not a valid model
+  code on the coding endpoint (live probe: error 1211 "Unknown Model";
+  plain `glm-5.4` passes model validation) — user confirmed
+  `glm-5.4` + "GLM-5.4 Max" label. Default judge config derives from the
+  first catalog entry (zai/glm-5.4); the judge panel lists only providers
+  that have judge models; judge calls pass the pre-resolved catalog entry
+  into `runSlotStream` (new `options.model`) so `judgeCostUsd` doesn't zero
+  out for judge-only models. Both judge providers are cloud providers —
+  air-gapped installs no longer have an offline judge (documented in
+  README/CHANGELOG).
+- **Review:** one round (deepseek-v4.1-flash), verdict FAIL on P1-1 — the
+  `glm-5.4#max` id is rejected by the live API (user then chose `glm-5.4`).
+  Also fixed: P2-1 — `sanitizeJudge` reset the whole config on a stale pair,
+  wiping user rubrics/scale/enabled on this migration; it now re-points only
+  the (provider, model) pair and keeps the rest (full reset stays the
+  last-resort fallback). P3 hygiene: panel binds the provider select to a
+  validated provider, `onProviderChange` falls back to `''` instead of the
+  previous provider's model, default-config fallback no longer points at a
+  general-pool id, judge defaults are pinned by literal in tests, panel
+  provider-switch interaction tested, and a candidate-cost test guards the
+  `options.model` hoist against leaking onto candidate runs. Runner-test
+  fixtures intentionally keep general-pool ids to cover the documented
+  `findJudgeModel ?? findModel` fallback.
+- **Checks (at merge):** lint, typecheck, 386/386 unit tests green.

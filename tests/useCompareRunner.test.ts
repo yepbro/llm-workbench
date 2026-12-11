@@ -6,6 +6,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { setActivePinia } from 'pinia'
 import { useCompareRunner } from '../app/composables/useCompareRunner'
 import { useCostCalculator } from '../app/composables/useCostCalculator'
+import { findModel } from '../app/config/providers'
 import { usePromptStore } from '../app/stores/usePromptStore'
 import { useProviderStore } from '../app/stores/useProviderStore'
 
@@ -52,6 +53,21 @@ describe('useCompareRunner', () => {
     expect(promptStore.responses[0]?.status).toBe('done')
     expect(promptStore.isRunning).toBe(false)
     expect(promptStore.history).toHaveLength(1)
+  })
+
+  it('resolves candidate cost from the general pool (no judge override on candidate runs)', async () => {
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    const promptStore = usePromptStore()
+    const response = promptStore.responses[0]
+    const { calculateCost, estimateTokens } = useCostCalculator()
+    const expected = calculateCost(
+      findModel('glm-5.3-flash', 'zai'),
+      estimateTokens(promptStore.interpolatedSystemPrompt + promptStore.interpolatedUserMessage),
+      estimateTokens('Hello'),
+    )
+    expect(response?.metrics.costUsd).toBeCloseTo(expected, 10)
   })
 
   it('stopAll aborts in-flight streaming', async () => {
@@ -219,6 +235,41 @@ describe('useCompareRunner', () => {
     expect(judgeReq?.systemPrompt).toMatch(/LLM-as-a-Judge/i)
     expect(promptStore.responses[0]?.judgeResult?.overall).toBe(5)
     expect(promptStore.responses[0]?.judgeResult?.pass).toBe(true)
+  })
+
+  it('resolves judge-call cost from the judge catalog for judge-only models', async () => {
+    streamCompletion
+      .mockImplementationOnce(async (_req, handlers) => {
+        handlers.onChunk('Candidate answer')
+        handlers.onDone()
+      })
+      .mockImplementationOnce(async (_req, handlers) => {
+        handlers.onChunk(JSON.stringify({
+          scores: [{ rubricId: 'r-test', score: 5, rationale: 'Great' }],
+          overall: 5,
+          rationale: 'Excellent',
+        }))
+        handlers.onDone()
+      })
+
+    const promptStore = usePromptStore()
+    promptStore.judge = {
+      enabled: true,
+      provider: 'zai',
+      // Judge-catalog-only id — absent from the general pool, so a plain
+      // findModel lookup would zero the cost.
+      modelId: 'glm-5.4',
+      scale: 5,
+      passThreshold: 3,
+      rubrics: [{ id: 'r-test', name: 'Accuracy', description: 'Correctness', enabled: true }],
+    }
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    const judgeResult = promptStore.responses[0]?.judgeResult
+    expect(judgeResult?.overall).toBe(5)
+    expect(judgeResult?.costUsd).toBeGreaterThan(0)
   })
 
   it('skips judge when disabled so assertions-only paths stay intact', async () => {

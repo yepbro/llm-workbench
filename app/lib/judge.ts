@@ -10,6 +10,7 @@ import type {
   JudgeScale,
   PromptVariables,
 } from '~/types/llm'
+import { judgeModelsForProvider, judgeProviders } from '~/config/judgeModels'
 
 export type { JudgeAggregate, JudgeConfig, JudgeResult, JudgeRubric, JudgeRubricScore }
 
@@ -18,10 +19,11 @@ export function createRubricId(): string {
 }
 
 export function createDefaultJudgeConfig(): JudgeConfig {
+  const provider = judgeProviders()[0] ?? 'zai'
   return {
     enabled: false,
-    provider: 'zai',
-    modelId: 'glm-5.3-flash',
+    provider,
+    modelId: judgeModelsForProvider(provider)[0]?.id ?? '',
     scale: 5,
     passThreshold: 3,
     rubrics: [{

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Provider catalog refreshed: 21 OpenCode Go models, Z.AI narrowed to GLM-5.3-Flash, 14 curated OpenRouter models (prices, context lengths and release dates pulled live from the provider model APIs)
 
 ### Added
+- Separate LLM-as-a-Judge model catalog: the evaluator now picks from a dedicated curated list (`app/config/judgeModels.ts`) — Z.AI `glm-5.4` (GLM-5.4 Max) plus five OpenRouter judges (Gemini 4 Neon/Carbon, GPT-6.3 Astra, Claude Fable 5.2, Claude Opus 5.5) — instead of the general Compare pool; judge defaults and sanitization derive from that catalog, and judge-call cost resolves from it too. Both judge providers are cloud providers, so judging needs a provider key (see `.env`) — air-gapped installs no longer have an offline judge
 - Per-slot temperature: a compact input next to each selected model (empty = inherit); the Generation card value becomes the default for slots without their own temperature
 - **User Data** block under the User Prompt editor: a third prompt field sharing the same `{{variable}}` pool, appended to the user message on Run; round-trips through saved prompts, revisions, history and `.prompt` files (`## User Data` section)
 - Model-first Compare selector: one vendor-grouped model catalog (groups alphabetical, dated models newest-first, undated after them in reverse alphabetical order); picking a model auto-resolves the provider, and the provider field is readonly when only one provider offers the model

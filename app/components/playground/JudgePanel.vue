@@ -2,7 +2,8 @@
 
 <script setup lang="ts">
 import { Plus, Scale, Trash2 } from '@lucide/vue'
-import { PROVIDERS, modelsForProvider, type ProviderId } from '~/config/providers'
+import { PROVIDERS, type ProviderId } from '~/config/providers'
+import { judgeModelsForProvider, judgeProviders } from '~/config/judgeModels'
 import type { JudgeScale } from '~/types/llm'
 
 const promptStore = usePromptStore()
@@ -13,10 +14,16 @@ const providerLabels: Record<string, string> = Object.fromEntries(
   PROVIDERS.map(p => [p.id, p.label]),
 )
 
-const providers = PROVIDERS.map(p => p.id)
+/** Only providers with a dedicated judge catalog entry. */
+const providers = judgeProviders()
+
+/** Effective provider for rendering — '' when the persisted one left the catalog. */
+const selectedProvider = computed(() =>
+  providers.includes(promptStore.judge.provider) ? promptStore.judge.provider : '',
+)
 
 const modelsForJudge = computed(() =>
-  modelsForProvider(promptStore.judge.provider),
+  judgeModelsForProvider(promptStore.judge.provider),
 )
 
 const judgeConfigured = computed(() =>
@@ -24,10 +31,10 @@ const judgeConfigured = computed(() =>
 )
 
 function onProviderChange(provider: ProviderId) {
-  const first = modelsForProvider(provider)[0]
+  const first = judgeModelsForProvider(provider)[0]
   promptStore.patchJudge({
     provider,
-    modelId: first?.id ?? promptStore.judge.modelId,
+    modelId: first?.id ?? '',
   })
 }
 
@@ -72,7 +79,7 @@ function onScaleChange(raw: string) {
           <UiLabel class="mb-1.5 block">{{ t('judge.evaluatorProvider') }}</UiLabel>
           <select
             class="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-            :value="promptStore.judge.provider"
+            :value="selectedProvider"
             @change="onProviderChange(($event.target as HTMLSelectElement).value as ProviderId)"
           >
             <option v-for="p in providers" :key="p" :value="p">

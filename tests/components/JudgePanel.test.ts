@@ -47,4 +47,36 @@ describe('JudgePanel', () => {
     expect(wrapper.text()).toContain('Rubrics')
     expect(wrapper.find('input').exists()).toBe(true)
   })
+
+  it('lists only judge-catalog providers and models, not the general pool', async () => {
+    const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn })
+    setActivePinia(pinia)
+    const store = usePromptStore()
+    store.patchJudge({ enabled: true })
+    const wrapper = mount(JudgePanel, {
+      global: { plugins: [pinia], stubs: uiStubs },
+    })
+    const selects = wrapper.findAll('select')
+    const providerOptions = selects[0]!.findAll('option').map(o => o.text())
+    const modelOptions = selects[1]!.findAll('option').map(o => o.text())
+    expect(providerOptions).toEqual(['Z.AI (GLM Coding Plan)', 'OpenRouter'])
+    expect(modelOptions).toEqual(['GLM-5.4 Max'])
+    // General-pool-only entries never appear in the judge selectors.
+    expect(providerOptions).not.toContain('OpenCode Go')
+    expect(modelOptions).not.toContain('GLM-5.3-Flash')
+  })
+
+  it('switching provider selects that provider\u2019s first judge model', async () => {
+    const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn })
+    setActivePinia(pinia)
+    const store = usePromptStore()
+    store.patchJudge({ enabled: true, modelId: 'glm-5.4' })
+    const wrapper = mount(JudgePanel, {
+      global: { plugins: [pinia], stubs: uiStubs },
+    })
+    const providerSelect = wrapper.findAll('select')[0]!
+    await providerSelect.setValue('openrouter')
+    expect(store.judge.provider).toBe('openrouter')
+    expect(store.judge.modelId).toBe('google/gemini-4-neon')
+  })
 })
