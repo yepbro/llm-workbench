@@ -10,6 +10,8 @@ export interface SelectedModel {
   slotId: string
   provider: ProviderId
   modelId: string
+  /** Per-slot temperature override; falls back to the global default. */
+  temperature?: number
 }
 
 export interface StreamMetrics {

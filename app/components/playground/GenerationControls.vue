@@ -82,7 +82,8 @@ function setMaxTokens(raw: string) {
       </div>
     </div>
     <p class="mt-2 text-xs text-muted-foreground">
-      Applied to every selected model.
+      Temperature defaults for slots without their own override (set per slot next to each model);
+      max tokens applies to every selected model.
       Gemini uses <code class="text-[0.7rem]">maxOutputTokens</code>;
       Ollama uses <code class="text-[0.7rem]">num_predict</code>.
       Anthropic requires <code class="text-[0.7rem]">max_tokens</code>.

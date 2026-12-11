@@ -91,6 +91,35 @@ describe('ModelSelector', () => {
     expect(addBtn).toBeUndefined()
   })
 
+  it('per-slot temperature input shows the default and writes the override into the store', async () => {
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+    const store = useProviderStore()
+
+    const tempInput = wrapper.findAll('[data-testid="slot-temperature"]')[0]!
+    // The default is rendered as the value, not a placeholder.
+    expect((tempInput.element as HTMLInputElement).value).toBe('0.7')
+
+    await tempInput.setValue('0.15')
+    expect(store.selectedModels[0]?.temperature).toBe(0.15)
+
+    // Zero is a valid explicit override, not "empty".
+    await tempInput.setValue('0')
+    expect(store.selectedModels[0]?.temperature).toBe(0)
+
+    await tempInput.setValue('')
+    expect(store.selectedModels[0]?.temperature).toBeUndefined()
+    // Cleared field falls back to displaying the default.
+    expect((wrapper.findAll('[data-testid="slot-temperature"]')[0]!.element as HTMLInputElement).value).toBe('0.7')
+
+    // Garbage input must not produce NaN in the store.
+    await tempInput.setValue('abc')
+    expect(store.selectedModels[0]?.temperature).toBeUndefined()
+
+    // Accessible name references the model.
+    const label = tempInput.attributes('aria-label') ?? ''
+    expect(label).toContain('GLM-5.3-Flash')
+  })
+
   it('renders a synthetic option for a slot resolved to no catalog entry', async () => {
     const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
     const store = useProviderStore()

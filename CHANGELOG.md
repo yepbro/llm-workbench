@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Per-slot temperature: a compact input next to each selected model (empty = inherit); the Generation card value becomes the default for slots without their own temperature
 - **User Data** block under the User Prompt editor: a third prompt field sharing the same `{{variable}}` pool, appended to the user message on Run; round-trips through saved prompts, revisions, history and `.prompt` files (`## User Data` section)
 - Model-first Compare selector: one vendor-grouped model catalog (groups alphabetical, dated models newest-first, undated after them in reverse alphabetical order); picking a model auto-resolves the provider, and the provider field is readonly when only one provider offers the model
 - Issue self-assign via `/assign` / `/unassign` comments so fork contributors can claim work without Write access

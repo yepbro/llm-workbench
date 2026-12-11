@@ -129,6 +129,7 @@ export const useProviderStore = defineStore('provider', () => {
     updateSlot,
     addSlot,
     removeSlot: slots.removeSlot,
+    setSlotTemperature: slots.setSlotTemperature,
     assertRequestAllowed: local.assertRequestAllowed,
     refreshOllamaModels: local.refreshOllamaModels,
     discoverLocalLlms: local.discoverLocalLlms,

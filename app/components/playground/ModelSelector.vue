@@ -2,12 +2,22 @@
 
 <script setup lang="ts">
 import { Plus, Radar, RefreshCw, Trash2 } from '@lucide/vue'
+import { DEFAULT_TEMPERATURE, TEMPERATURE_MAX, TEMPERATURE_MIN } from '~/lib/generation'
 import type { ProviderId } from '~/types/llm'
 import { PROVIDERS } from '~/config/providers'
 import { MAX_SLOTS } from '~/stores/useModelSlotsStore'
 import { buildModelGroups, type SelectorModel } from '~/lib/modelGroups'
 
 const providerStore = useProviderStore()
+const promptStore = usePromptStore()
+
+const defaultTemperature = computed(() =>
+  promptStore.generation.temperature ?? DEFAULT_TEMPERATURE,
+)
+
+function onTemperatureChange(slotId: string, raw: string) {
+  providerStore.setSlotTemperature(slotId, raw === '' ? undefined : Number(raw))
+}
 
 const providerLabels: Record<string, string> = Object.fromEntries(
   PROVIDERS.map(p => [p.id, p.label]),
@@ -165,6 +175,18 @@ async function detectLocal() {
             {{ providerLabels[p] ?? p }}
           </option>
         </select>
+        <input
+          :value="slot.temperature ?? defaultTemperature"
+          type="number"
+          data-testid="slot-temperature"
+          class="h-9 w-20 rounded-md border border-border bg-card px-2 text-sm"
+          :min="TEMPERATURE_MIN"
+          :max="TEMPERATURE_MAX"
+          step="0.1"
+          :aria-label="`Temperature for ${entryBySlotId[slot.slotId]?.model.label ?? slot.modelId}`"
+          title="Temperature — clear to inherit the default from Generation"
+          @change="onTemperatureChange(slot.slotId, ($event.target as HTMLInputElement).value)"
+        />
         <UiBadge
           :variant="providerStore.isProviderConfigured(slot.provider) ? 'success' : 'warning'"
         >

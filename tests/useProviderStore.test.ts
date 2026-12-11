@@ -110,6 +110,41 @@ describe('useProviderStore', () => {
     expect(store.selectedModels.every(m => m.provider === 'zai')).toBe(true)
   })
 
+  it('setSlotTemperature sets, clamps, and clears the override', () => {
+    const store = useProviderStore()
+    const slotId = store.selectedModels[0]!.slotId
+
+    store.setSlotTemperature(slotId, 0.15)
+    expect(store.selectedModels[0]?.temperature).toBe(0.15)
+
+    // Clamped to the allowed range via resolveGenerationParams.
+    store.setSlotTemperature(slotId, 99)
+    expect(store.selectedModels[0]?.temperature).toBeLessThanOrEqual(2)
+
+    store.setSlotTemperature(slotId, undefined)
+    expect(store.selectedModels[0]?.temperature).toBeUndefined()
+
+    store.setSlotTemperature(slotId, Number.NaN)
+    expect(store.selectedModels[0]?.temperature).toBeUndefined()
+  })
+
+  it('sanitizeSlots normalizes temperature overrides', () => {
+    const store = useProviderStore()
+    store.selectedModels = [
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 99 },
+      { slotId: 'slot-2', provider: 'zai', modelId: 'glm-5.3-flash', temperature: -1 },
+      { slotId: 'slot-3', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 0.15 },
+      { slotId: 'slot-4', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 'hot' as unknown as number },
+    ]
+
+    store.sanitizeSlots()
+
+    expect(store.selectedModels[0]?.temperature).toBe(2) // clamped to max
+    expect(store.selectedModels[1]?.temperature).toBe(0) // clamped to min
+    expect(store.selectedModels[2]?.temperature).toBe(0.15) // valid kept
+    expect(store.selectedModels[3]?.temperature).toBeUndefined() // malformed dropped
+  })
+
   it('refreshOllamaModels populates discovered models on success', async () => {
     const store = useProviderStore()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

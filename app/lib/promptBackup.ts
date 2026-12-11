@@ -3,6 +3,7 @@
 
 import * as v from 'valibot'
 import { PROVIDER_IDS } from '~/config/providers'
+import { resolveGenerationParams } from '~/lib/generation'
 import { isSecretFrontmatterKey } from '~/lib/promptSecrets'
 import {
   PROMPT_BACKUP_VERSION,
@@ -69,10 +70,14 @@ function scrubSelectedModel(raw: unknown): SelectedModel | null {
   const item = raw as Record<string, unknown>
   if (typeof item.slotId !== 'string' || typeof item.modelId !== 'string') return null
   if (typeof item.provider !== 'string' || !PROVIDERS.includes(item.provider as ProviderId)) return null
+  const temperature = typeof item.temperature === 'number' && Number.isFinite(item.temperature)
+    ? resolveGenerationParams({ temperature: item.temperature }).temperature
+    : undefined
   return {
     slotId: item.slotId,
     provider: item.provider as ProviderId,
     modelId: item.modelId,
+    temperature,
   }
 }
 

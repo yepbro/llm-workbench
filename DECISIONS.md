@@ -206,3 +206,30 @@
   `{{rag_context}}` in data interpolates with prepared variables), bounded
   test loops, backup round-trip + run-path regression tests.
 - **Checks:** lint, typecheck, 381/381 unit tests green.
+
+## D-010 — Per-slot temperature override
+
+- **Context:** Temperature was global for all selected models; the user wants
+  per-model values, with the Generation card value acting as the default.
+- **Decision:** `SelectedModel.temperature?: number` (persisted with slots);
+  a compact number input per slot in ModelSelector (empty = inherit, clamped
+  via `resolveGenerationParams` like the global field);
+  `runSlotStream` sends `slot.temperature ?? promptStore.generation.temperature`
+  — judge calls (no slot) use the default. Max tokens stay global.
+  "Available" gating per model (some models ignore temperature) is left to
+  the provider: unsupported values surface as provider errors, no capability
+  flag in the registry yet.
+  The per-slot input always renders an explicit value: the global default
+  when no override is set (user request — default written into the field,
+  not a placeholder); clearing the field restores inheritance.
+  `.prompt` files and saved-prompt exports record the *global* temperature;
+  per-slot overrides are intentionally not part of those formats (documented
+  limitation).
+- **Review:** one round (deepseek-v4.1-flash), verdict PASS; fixed P2-1
+  (code exporter used global temperature instead of the first slot's
+  override), P3-1 (sanitizeSlots now clamps finite overrides and drops
+  malformed ones; reset slots lose the override), P3-2 (backup scrubber
+  carries slot temperature), P3-3 (aria-label on the input), P3-4 (single
+  access path via providerStore), P3-5 (hint states max tokens is global),
+  P3-6 (0-kept / garbage / clamp test cases).
+- **Checks:** lint, typecheck, 385/385 unit tests green.

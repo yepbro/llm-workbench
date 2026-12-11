@@ -378,6 +378,24 @@ describe('useCompareRunner', () => {
     expect(second?.userPrompt).not.toContain('wiki-a')
   })
 
+  it('runAll uses the per-slot temperature with the global default as fallback', async () => {
+    const promptStore = usePromptStore()
+    promptStore.generation = { temperature: 0.7, maxTokens: 4096 }
+    const providerStore = useProviderStore()
+    providerStore.selectedModels = [
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 0.15 },
+      { slotId: 'slot-2', provider: 'openrouter', modelId: 'z-ai/glm-5.3-flash' },
+    ]
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    const first = streamCompletion.mock.calls[0]?.[0] as { temperature?: number }
+    const second = streamCompletion.mock.calls[1]?.[0] as { temperature?: number }
+    expect(first?.temperature).toBe(0.15)
+    expect(second?.temperature).toBe(0.7)
+  })
+
   it('runAll injects retrieved RAG context into the stream prompt', async () => {
     const { useRagStore } = await import('../app/stores/useRagStore')
     const { embedLocal } = await import('../app/lib/rag')

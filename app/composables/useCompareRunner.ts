@@ -80,7 +80,7 @@ export function useCompareRunner() {
   }
 
   async function runSlotStream(
-    slot: { slotId: string, provider: ModelResponse['provider'], modelId: string },
+    slot: { slotId: string, provider: ModelResponse['provider'], modelId: string, temperature?: number },
     prompts: { systemPrompt: string, userPrompt: string },
     options?: {
       onUpdate?: (partial: Partial<ModelResponse> & { content?: string }) => void
@@ -120,7 +120,7 @@ export function useCompareRunner() {
         ollamaUrl: providerStore.ollamaUrl,
         lmStudioUrl: providerStore.lmStudioUrl,
         sessionId: sessionIdFor(slot.slotId, options?.sessionId),
-        temperature: promptStore.generation.temperature,
+        temperature: slot.temperature ?? promptStore.generation.temperature,
         maxTokens: promptStore.generation.maxTokens,
         mcpTools: mcpTools.length ? mcpTools : undefined,
       },

@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia'
 import type { SelectedModel } from '~/types/llm'
 import { getProvider } from '~/config/providers'
+import { resolveGenerationParams } from '~/lib/generation'
 import { isCloudProvider } from '~/lib/localDiscovery'
 import { PROVIDER_PERSIST_KEYS } from '~/lib/providerPersist'
 
@@ -29,6 +30,17 @@ export const useModelSlotsStore = defineStore('provider-slots', {
         slot.provider = provider
         slot.modelId = modelId
       }
+    },
+
+    /** Set (or clear — undefined) a per-slot temperature override, clamped. */
+    setSlotTemperature(slotId: string, temperature: number | undefined) {
+      const slot = this.selectedModels.find(s => s.slotId === slotId)
+      if (!slot) return
+      if (temperature === undefined || !Number.isFinite(temperature)) {
+        delete slot.temperature
+        return
+      }
+      slot.temperature = resolveGenerationParams({ temperature }).temperature
     },
 
     addSlot(options?: { airGapped?: boolean, ollamaModelId?: string }) {
@@ -74,6 +86,13 @@ export const useModelSlotsStore = defineStore('provider-slots', {
         .slice(0, MAX_SLOTS)
 
       for (const slot of wellFormed) {
+        // Normalize the temperature override (finite → clamped, else dropped).
+        if (typeof slot.temperature === 'number' && Number.isFinite(slot.temperature)) {
+          slot.temperature = resolveGenerationParams({ temperature: slot.temperature }).temperature
+        }
+        else {
+          delete slot.temperature
+        }
         const cfg = getProvider(slot.provider)
         const valid = !!cfg
           && (cfg.localDiscovery || cfg.models.some(m => m.id === slot.modelId))
@@ -81,6 +100,8 @@ export const useModelSlotsStore = defineStore('provider-slots', {
           const fallback = DEFAULT_SLOTS[0]!
           slot.provider = fallback.provider
           slot.modelId = fallback.modelId
+          // Reset slots lose their override together with the model.
+          delete slot.temperature
         }
       }
 

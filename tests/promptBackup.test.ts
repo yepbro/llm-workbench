@@ -80,6 +80,7 @@ describe('promptBackup', () => {
   it('carries userData through export and parse for history, saved prompts, and revisions', () => {
     const history = historyEntry('h1')
     history.userData = 'Reference {{topic}} data'
+    history.models[0]!.temperature = 0.15
     const saved = savedPrompt('s1', 'Demo')
     saved.userData = 'Saved data block'
     saved.revisions = [{
@@ -94,6 +95,7 @@ describe('promptBackup', () => {
     const parsed = parsePromptBackup(serializePromptBackup(createPromptBackup([history], [saved])))
 
     expect(parsed.history[0]?.userData).toBe('Reference {{topic}} data')
+    expect(parsed.history[0]?.models[0]?.temperature).toBe(0.15)
     expect(parsed.savedPrompts[0]?.userData).toBe('Saved data block')
     expect(parsed.savedPrompts[0]?.revisions?.[0]?.userData).toBe('Old data block')
   })

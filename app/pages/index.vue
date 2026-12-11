@@ -48,7 +48,7 @@ const exportSnippet = computed(() => {
     userPrompt: promptStore.interpolatedUserMessage,
     ollamaUrl: providerStore.ollamaUrl,
     lmStudioUrl: providerStore.lmStudioUrl,
-    temperature: promptStore.generation.temperature,
+    temperature: slot.temperature ?? promptStore.generation.temperature,
     maxTokens: promptStore.generation.maxTokens,
   })
 })
