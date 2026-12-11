@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProviderStore } from '../app/stores/useProviderStore'
+import { MAX_SLOTS } from '../app/stores/useModelSlotsStore'
 
 describe('useProviderStore', () => {
   beforeEach(() => {
@@ -68,28 +69,45 @@ describe('useProviderStore', () => {
     expect(store.selectedModels[0]!.provider).toBe('openrouter')
   })
 
-  it('addSlot and removeSlot respect the four-slot limit', () => {
+  it('addSlot and removeSlot respect the slot limit', () => {
     const store = useProviderStore()
-    while (store.selectedModels.length < 4) store.addSlot()
-    expect(store.selectedModels).toHaveLength(4)
+    while (store.selectedModels.length < MAX_SLOTS) store.addSlot()
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS)
     store.addSlot()
-    expect(store.selectedModels).toHaveLength(4)
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS)
 
     const firstId = store.selectedModels[0]!.slotId
     store.removeSlot(firstId)
-    expect(store.selectedModels).toHaveLength(3)
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS - 1)
 
     const secondId = store.selectedModels[0]!.slotId
     store.removeSlot(secondId)
-    expect(store.selectedModels).toHaveLength(2)
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS - 2)
 
     const thirdId = store.selectedModels[0]!.slotId
     store.removeSlot(thirdId)
-    expect(store.selectedModels).toHaveLength(1)
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS - 3)
 
-    // Never below one slot
-    store.removeSlot(store.selectedModels[0]!.slotId)
+    // Drain down and never below one slot
+    while (store.selectedModels.length > 1) {
+      store.removeSlot(store.selectedModels[0]!.slotId)
+    }
     expect(store.selectedModels).toHaveLength(1)
+  })
+
+  it('sanitizeSlots keeps up to MAX_SLOTS valid slots (no silent truncation)', () => {
+    const store = useProviderStore()
+    const extra = Array.from({ length: MAX_SLOTS + 1 }, (_, i) => ({
+      slotId: `slot-extra-${i}`,
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
+    }))
+    store.selectedModels = extra
+
+    store.sanitizeSlots()
+
+    expect(store.selectedModels).toHaveLength(MAX_SLOTS)
+    expect(store.selectedModels.every(m => m.provider === 'zai')).toBe(true)
   })
 
   it('refreshOllamaModels populates discovered models on success', async () => {

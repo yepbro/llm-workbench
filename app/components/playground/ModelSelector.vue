@@ -4,6 +4,7 @@
 import { Plus, Radar, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ProviderId } from '~/types/llm'
 import { PROVIDERS } from '~/config/providers'
+import { MAX_SLOTS } from '~/stores/useModelSlotsStore'
 import { buildModelGroups, type SelectorModel } from '~/lib/modelGroups'
 
 const providerStore = useProviderStore()
@@ -71,7 +72,7 @@ async function detectLocal() {
 <template>
   <UiCard class="p-4">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <h3 class="text-sm font-medium">Models ({{ providerStore.selectedModels.length }}/4)</h3>
+      <h3 class="text-sm font-medium">Models ({{ providerStore.selectedModels.length }}/{{ MAX_SLOTS }})</h3>
       <div class="flex flex-wrap gap-2">
         <UiButton
           variant="outline"
@@ -93,7 +94,7 @@ async function detectLocal() {
           {{ providerStore.ollamaDiscovering ? 'Refreshing…' : 'Refresh Ollama' }}
         </UiButton>
         <UiButton
-          v-if="providerStore.selectedModels.length < 4"
+          v-if="providerStore.selectedModels.length < MAX_SLOTS"
           variant="outline"
           size="sm"
           @click="providerStore.addSlot()"

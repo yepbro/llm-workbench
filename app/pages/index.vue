@@ -5,6 +5,7 @@ import { Code2, GitCompare, Play, Save, Square, Table2 } from '@lucide/vue'
 import type { ExportLanguage } from '~/composables/useCodeExporter'
 import { promptFileName } from '~/lib/promptFile'
 import { PROVIDERS } from '~/config/providers'
+import { MAX_SLOTS } from '~/stores/useModelSlotsStore'
 import type { PromptFileData } from '~/types/llm'
 
 definePageMeta({ layout: 'default' })
@@ -137,7 +138,7 @@ const languages: { id: ExportLanguage, labelKey: string }[] = [
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold">Compare</h1>
-        <p class="text-sm text-muted-foreground">Run up to 4 LLM models in parallel</p>
+        <p class="text-sm text-muted-foreground">Run up to {{ MAX_SLOTS }} LLM models in parallel</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <UiButton variant="outline" size="sm" @click="showSave = true">

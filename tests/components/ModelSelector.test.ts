@@ -7,6 +7,7 @@ import { setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelSelector from '../../app/components/playground/ModelSelector.vue'
 import { useProviderStore } from '../../app/stores/useProviderStore'
+import { MAX_SLOTS } from '../../app/stores/useModelSlotsStore'
 
 const uiStubs = {
   UiCard: { template: '<div><slot /></div>' },
@@ -71,6 +72,23 @@ describe('ModelSelector', () => {
 
     const modelSelectAfter = wrapper.findAll('[data-testid="model-select"]')[0]!
     expect((modelSelectAfter.element as HTMLSelectElement).value).toBe(haikuOption.element.value)
+  })
+
+  it('derives header and Add visibility from MAX_SLOTS at the boundary', async () => {
+    const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn })
+    setActivePinia(pinia)
+    const store = useProviderStore()
+    store.selectedModels = Array.from({ length: MAX_SLOTS }, (_, i) => ({
+      slotId: `slot-${i}`,
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
+    }))
+
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+
+    expect(wrapper.text()).toContain(`Models (${MAX_SLOTS}/${MAX_SLOTS})`)
+    const addBtn = wrapper.findAll('button').find(b => b.text().trim() === 'Add')
+    expect(addBtn).toBeUndefined()
   })
 
   it('renders a synthetic option for a slot resolved to no catalog entry', async () => {

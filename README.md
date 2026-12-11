@@ -7,7 +7,7 @@
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
 [![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org)
 
-Source-available **multi-LLM workbench** for developers (**v1.0**). Design prompts with dynamic variables, run them in parallel against up to 4 models, and compare responses with real-time metrics — all **local-first** in your browser.
+Source-available **multi-LLM workbench** for developers (**v1.0**). Design prompts with dynamic variables, run them in parallel against up to 8 models, and compare responses with real-time metrics — all **local-first** in your browser.
 
 **Live app:** [https://ale94lko.github.io/llm-workbench/](https://ale94lko.github.io/llm-workbench/)
 
@@ -17,7 +17,7 @@ Source-available **multi-LLM workbench** for developers (**v1.0**). Design promp
 
 ![Workbench with prompt variables and model selection](docs/screenshots/playground.png)
 
-Write system and user prompts with `{{variables}}`, pick up to 4 providers, and run them side-by-side.
+Write system and user prompts with `{{variables}}`, pick up to 8 models, and run them side-by-side.
 
 ### Metrics — charts and detailed comparison
 
@@ -41,7 +41,7 @@ Local provider endpoints (Ollama, LM Studio), air-gapped mode, and the stream pr
 
 - **Local provider registry** — providers and models live in one committed file (`app/config/providers.ts`): Z.AI (GLM Coding Plan), OpenCode Go, OpenRouter, Ollama, and LM Studio; adding a provider is a ~10-line entry
 - **Local-first API keys** — keys come from `.env` at build time (gitignored); nothing is entered in the UI
-- **Parallel execution** — Compare up to 4 models side-by-side in a responsive grid
+- **Parallel execution** — Compare up to 8 models side-by-side in a responsive grid
 - **Variable engine** — Use `{{variable_name}}` syntax with auto-generated input fields
 - **Real-time metrics** — Latency, TTFT, token counts, and estimated cost per model
 - **Metrics dashboard** — Bar charts, latency timeline, and detailed comparison table

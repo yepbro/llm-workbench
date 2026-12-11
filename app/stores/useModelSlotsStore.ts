@@ -12,6 +12,9 @@ const DEFAULT_SLOTS: SelectedModel[] = [
   { slotId: 'slot-2', provider: 'ollama', modelId: 'llama3.2' },
 ]
 
+/** Upper bound of parallel model slots in one Compare run. */
+export const MAX_SLOTS = 8
+
 export const useModelSlotsStore = defineStore('provider-slots', {
   state: () => ({
     // Fresh copies: the constant array must never be shared between store
@@ -29,7 +32,7 @@ export const useModelSlotsStore = defineStore('provider-slots', {
     },
 
     addSlot(options?: { airGapped?: boolean, ollamaModelId?: string }) {
-      if (this.selectedModels.length >= 4) return
+      if (this.selectedModels.length >= MAX_SLOTS) return
       // Date.now() alone collides when slots are added within the same ms.
       const id = `slot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       if (options?.airGapped) {
@@ -68,7 +71,7 @@ export const useModelSlotsStore = defineStore('provider-slots', {
           && typeof s.slotId === 'string'
           && typeof s.provider === 'string'
           && typeof s.modelId === 'string')
-        .slice(0, 4)
+        .slice(0, MAX_SLOTS)
 
       for (const slot of wellFormed) {
         const cfg = getProvider(slot.provider)

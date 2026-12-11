@@ -140,3 +140,15 @@
   Known follow-up (not this task): metrics aggregation still buckets by
   modelId alone (P3-5).
 - **Checks:** lint, typecheck, 370/370 unit tests green.
+
+## D-008 — Compare slot limit raised from 4 to 8 (MAX_SLOTS)
+
+- **Context:** The four-slot cap was a hardcoded upstream product choice
+  (`addSlot` guard, selector header/Add button), not an architectural one.
+- **Decision:** Extracted to `MAX_SLOTS = 8` in `useModelSlotsStore.ts`;
+  selector header, Add visibility and unit tests derive from the constant;
+  the response grid gains `xl:grid-cols-3 2xl:grid-cols-4` for >4 slots;
+  tagline and docs updated. Review caught the sanitizer still truncating at
+  4 (`slice(0, 4)`) — slots 5–8 would have silently vanished on reload;
+  fixed to `MAX_SLOTS` with a regression test, plus bounded loops in tests.
+- **Checks:** lint, typecheck, 372/372 unit tests green.
