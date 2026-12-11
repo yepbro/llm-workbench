@@ -28,6 +28,65 @@ describe('ModelSelector', () => {
     expect(wrapper.text()).toContain('Refresh Ollama')
   })
 
+  it('groups models by vendor and disables provider select for single-provider models', () => {
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+
+    // Labs are optgroups, alphabetical (scoped to one slot's model select).
+    const modelSelect = wrapper.findAll('[data-testid="model-select"]')[0]!
+    const groups = modelSelect.findAll('optgroup').map(g => g.attributes('label'))
+    expect(groups).toEqual([...new Set(groups)].sort((a, b) => a.localeCompare(b)))
+    expect(groups.length).toBeGreaterThan(0)
+
+    // Two slots: glm-5.3-flash (zai+opencodego+openrouter) → provider select
+    // enabled; llama3.2 (ollama only) → provider select disabled (readonly).
+    const providerSelects = wrapper.findAll('[data-testid="provider-select"]')
+    expect(providerSelects).toHaveLength(2)
+    expect(providerSelects[0]!.attributes('disabled')).toBeUndefined()
+    expect(providerSelects[1]!.attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps provider options limited to providers offering the chosen model', () => {
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+    const providerSelects = wrapper.findAll('[data-testid="provider-select"]')
+    const labels = providerSelects[0]!.findAll('option').map(o => o.text())
+    expect(labels).toHaveLength(3) // zai, opencodego, openrouter offer glm-5.3-flash
+    expect(labels.some(t => t.includes('Ollama'))).toBe(false)
+  })
+
+  it('auto-resolves the provider on model change and remaps ids on provider switch', async () => {
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+    const store = useProviderStore()
+
+    const modelSelect = wrapper.findAll('[data-testid="model-select"]')[0]!
+    const haikuOption = modelSelect.findAll('option').find(o => o.text().includes('Claude Haiku'))!
+    await modelSelect.setValue(haikuOption.element.value)
+
+    // First registry provider offering Claude Haiku 5.5 is opencodego.
+    expect(store.selectedModels[0]).toMatchObject({ provider: 'opencodego', modelId: 'claude-haiku-5-5' })
+
+    // Switching provider keeps the model and resolves the provider-specific id.
+    const providerSelect = wrapper.findAll('[data-testid="provider-select"]')[0]!
+    await providerSelect.setValue('openrouter')
+    expect(store.selectedModels[0]).toMatchObject({ provider: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' })
+
+    const modelSelectAfter = wrapper.findAll('[data-testid="model-select"]')[0]!
+    expect((modelSelectAfter.element as HTMLSelectElement).value).toBe(haikuOption.element.value)
+  })
+
+  it('renders a synthetic option for a slot resolved to no catalog entry', async () => {
+    const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })
+    const store = useProviderStore()
+    store.selectedModels = [
+      { slotId: 'slot-1', provider: 'ollama', modelId: 'qwen2.5:7b' },
+    ]
+    await nextTick()
+
+    const modelSelect = wrapper.findAll('[data-testid="model-select"]')[0]!
+    const customOption = modelSelect.findAll('option').find(o => o.text().includes('(custom)'))
+    expect(customOption?.element.value).toBe('qwen2.5:7b')
+    expect((modelSelect.element as HTMLSelectElement).value).toBe('qwen2.5:7b')
+  })
+
   it('refreshes models and shows an error when discovery fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     const wrapper = mount(ModelSelector, { global: { stubs: uiStubs } })

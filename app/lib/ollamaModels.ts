@@ -21,6 +21,7 @@ export function ollamaModelFromName(name: string): ProviderModel {
   return {
     id,
     label: `${id} (Ollama)`,
+    vendor: 'Ollama',
     inputCostPer1M: 0,
     outputCostPer1M: 0,
   }

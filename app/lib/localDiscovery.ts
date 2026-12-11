@@ -61,6 +61,7 @@ export function lmStudioModelFromId(id: string): ProviderModel {
   return {
     id: modelId,
     label: `${modelId} (LM Studio)`,
+    vendor: 'LM Studio',
     inputCostPer1M: 0,
     outputCostPer1M: 0,
   }

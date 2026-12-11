@@ -29,6 +29,7 @@ describe('ollamaModels', () => {
     // ModelConfig carries no provider field — grouping lives in the registry.
     expect(models.every(m => m.provider === undefined)).toBe(true)
     expect(models.every(m => m.label.endsWith('(Ollama)'))).toBe(true)
+    expect(models.every(m => m.vendor === 'Ollama')).toBe(true)
   })
 
   it('discovers live models from a successful fetch', async () => {

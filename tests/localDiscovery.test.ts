@@ -28,7 +28,7 @@ describe('localDiscovery', () => {
       data: [{ id: 'local-model' }, { id: 'local-model' }, { id: 1 }],
     })
     expect(models).toHaveLength(1)
-    expect(models[0]?.label).toContain('LM Studio')
+    expect(models[0]?.vendor).toBe('LM Studio')
   })
 
   it('probes Ollama and LM Studio with injectible fetch', async () => {

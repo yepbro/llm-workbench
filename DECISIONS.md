@@ -115,3 +115,28 @@
   removed, session id stable across tool continuations, LM Studio `/v1`
   normalization shared, air-gapped sanitize guard, registry test + coverage
   include, proxy sessionId test, e2e title.
+
+## D-007 — Model-first Compare selector with vendor-grouped catalog
+
+- **Context:** The selector offered provider-then-model; model ids collide
+  across providers (glm-5.3-flash on zai/opencodego, sometimes under different
+  API ids like z-ai/glm-5.3-flash on OpenRouter), and the catalog had no
+  release-lab metadata.
+- **Decision (branch `feature/model-first-selector`):**
+  - Registry gains `ModelConfig.vendor` (required, drives grouping) and
+    `releasedAt` (optional, from provider model APIs).
+  - `app/lib/modelGroups.ts` dedupes entries by vendor+label with a
+    per-provider id map (`modelIdByProvider`); groups alphabetical; within a
+    group dated models first (newest on top), undated after them in reverse
+    alphabetical order.
+  - Model dropdown first; picking a model auto-resolves the provider (first
+    registry provider offering it). Provider select is disabled when only one
+    provider offers the model, otherwise lists only those providers.
+  - Slots resolving to no catalog entry render a synthetic "(custom)" option.
+- **Review:** one round (deepseek-v4.1-flash), verdict PASS with 2×P2 + 5×P3;
+  fixed P2-1 (DeepSeek label mismatch broke dedupe), P2-2 (interaction tests
+  for auto-resolve/id-remap), P3-1 (dead helper removed), P3-2 (synthetic
+  option), P3-3 (README/CHANGELOG), P3-4 (vendor/releasedAt test coverage).
+  Known follow-up (not this task): metrics aggregation still buckets by
+  modelId alone (P3-5).
+- **Checks:** lint, typecheck, 370/370 unit tests green.

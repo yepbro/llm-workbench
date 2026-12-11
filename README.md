@@ -127,9 +127,10 @@ CI also gates a clean-machine install via the `fresh` job (`npm run verify:fresh
 5. Click **Run All**
 
 To add a provider or model, append an entry to `app/config/providers.ts`
-(base URL, auth kind, env key, models with costs). The Compare selector,
-stream request builder, validator, cost calculator, and code exporters all
-derive from that list — no other edits needed.
+(base URL, auth kind, env key; models with `vendor`, costs, optional
+`releasedAt: 'YYYY-MM-DD'`). The Compare selector, stream request builder,
+validator, cost calculator, and code exporters all derive from that list —
+no other edits needed.
 
 > **Ollama tip:** Install [Ollama](https://ollama.com) and run `ollama pull llama3.2` — no API key needed. On Compare, use **Refresh Ollama** to load models from `{OLLAMA_URL}/api/tags` (falls back to the built-in list if the daemon is unreachable). For browser access, set `OLLAMA_ORIGINS=*` if required.
 

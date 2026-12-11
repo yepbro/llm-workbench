@@ -17,18 +17,22 @@ describe('config/providers', () => {
     expect(new Set(envKeys).size).toBe(envKeys.length)
   })
 
-  it('gives every cloud provider a static model catalog and a key', () => {
+  it('gives every provider a valid catalog: vendor, costs, and release-date format', () => {
     for (const p of PROVIDERS) {
       if (p.envKey) {
         expect(p.models.length, p.id).toBeGreaterThan(0)
-        for (const m of p.models) {
-          expect(m.label, `${p.id}/${m.id}`).toBeTruthy()
-          expect(m.inputCostPer1M, `${p.id}/${m.id}`).toBeGreaterThanOrEqual(0)
-          expect(m.outputCostPer1M, `${p.id}/${m.id}`).toBeGreaterThanOrEqual(0)
-        }
       }
       else {
         expect(p.auth === 'none' || p.localDiscovery, p.id).toBe(true)
+      }
+      for (const m of p.models) {
+        expect(m.vendor, `${p.id}/${m.id}`).toBeTruthy()
+        expect(m.inputCostPer1M, `${p.id}/${m.id}`).toBeGreaterThanOrEqual(0)
+        expect(m.outputCostPer1M, `${p.id}/${m.id}`).toBeGreaterThanOrEqual(0)
+        if (m.releasedAt) {
+          expect(m.releasedAt, `${p.id}/${m.id} releasedAt`).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+          expect(Number.isNaN(Date.parse(m.releasedAt)), `${p.id}/${m.id} releasedAt`).toBe(false)
+        }
       }
     }
   })

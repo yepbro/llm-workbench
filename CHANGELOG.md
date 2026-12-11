@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Model-first Compare selector: one vendor-grouped model catalog (groups alphabetical, dated models newest-first, undated after them in reverse alphabetical order); picking a model auto-resolves the provider, and the provider field is readonly when only one provider offers the model
 - Issue self-assign via `/assign` / `/unassign` comments so fork contributors can claim work without Write access
 - Workflow `issue-in-progress.yml`: when a PR/branch links an issue, label `status: In Progress` and assign the author
 

@@ -4,6 +4,7 @@
 import { Plus, Radar, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ProviderId } from '~/types/llm'
 import { PROVIDERS } from '~/config/providers'
+import { buildModelGroups, type SelectorModel } from '~/lib/modelGroups'
 
 const providerStore = useProviderStore()
 
@@ -11,18 +12,52 @@ const providerLabels: Record<string, string> = Object.fromEntries(
   PROVIDERS.map(p => [p.id, p.label]),
 )
 
+const modelGroups = computed(() =>
+  buildModelGroups(providerStore.modelsByProvider, providerStore.availableProviders),
+)
+
+const allModels = computed(() => modelGroups.value.flatMap(g => g.models))
+
+const entryBySlotId = computed<Record<string, SelectorModel | undefined>>(() => {
+  const map: Record<string, SelectorModel | undefined> = {}
+  for (const slot of providerStore.selectedModels) {
+    map[slot.slotId] = allModels.value.find(m =>
+      m.providers.includes(slot.provider as ProviderId)
+      && m.modelIdByProvider[slot.provider] === slot.modelId)
+  }
+  return map
+})
+
+function providersForSlot(slot: { slotId: string, provider: ProviderId, modelId: string }): ProviderId[] {
+  const entry = entryBySlotId.value[slot.slotId]
+  return entry?.providers.length ? [...entry.providers] : [slot.provider]
+}
+
+function isProviderLocked(slot: { slotId: string, provider: ProviderId, modelId: string }): boolean {
+  return providersForSlot(slot).length <= 1
+}
+
+function onModelChange(slotId: string, key: string) {
+  const entry = allModels.value.find(m => m.key === key)
+  const provider = entry?.providers[0]
+  const modelId = provider ? entry?.modelIdByProvider[provider] : undefined
+  if (provider && modelId) providerStore.updateSlot(slotId, provider, modelId)
+}
+
+function onProviderChange(slotId: string, providerId: ProviderId) {
+  const slot = providerStore.selectedModels.find(s => s.slotId === slotId)
+  const entry = slot ? entryBySlotId.value[slot.slotId] : undefined
+  const modelId = entry?.modelIdByProvider[providerId]
+  if (slot && modelId) providerStore.updateSlot(slotId, providerId, modelId)
+}
+
+function asProviderId(value: string): ProviderId {
+  return value as ProviderId
+}
+
 const hasOllamaSlot = computed(() =>
   providerStore.selectedModels.some(s => s.provider === 'ollama'),
 )
-
-function modelsForProvider(provider: ProviderId) {
-  return providerStore.modelsByProvider[provider] ?? []
-}
-
-function onProviderChange(slotId: string, provider: ProviderId) {
-  const first = modelsForProvider(provider)[0]
-  if (first) providerStore.updateSlot(slotId, provider, first.id)
-}
 
 async function refreshOllama() {
   await providerStore.refreshOllamaModels()
@@ -85,30 +120,48 @@ async function detectLocal() {
         :key="slot.slotId"
         class="flex flex-wrap items-center gap-2"
       >
+        <!-- Model first: groups = labs, alphabetical; dated models newest-first.
+             A slot resolved to no catalog entry (stale/discovered model) renders
+             a synthetic custom option so the control stays truthful. -->
         <select
-          :value="slot.provider"
-          class="h-9 rounded-md border border-border bg-card px-2 text-sm"
-          @change="onProviderChange(slot.slotId, ($event.target as HTMLSelectElement).value as ProviderId)"
+          :value="entryBySlotId[slot.slotId]?.key ?? slot.modelId"
+          data-testid="model-select"
+          class="h-9 flex-1 min-w-[180px] rounded-md border border-border bg-card px-2 text-sm"
+          @change="onModelChange(slot.slotId, ($event.target as HTMLSelectElement).value)"
         >
           <option
-            v-for="p in providerStore.availableProviders"
+            v-if="!entryBySlotId[slot.slotId]"
+            :value="slot.modelId"
+          >
+            {{ slot.modelId }} (custom)
+          </option>
+          <optgroup v-for="group in modelGroups" :key="group.vendor" :label="group.vendor">
+            <option
+              v-for="entry in group.models"
+              :key="entry.key"
+              :value="entry.key"
+            >
+              {{ entry.model.label }}
+            </option>
+          </optgroup>
+        </select>
+
+        <!-- Provider auto-resolves to the first registry provider offering the
+             model; editable only when several providers offer it. -->
+        <select
+          :value="slot.provider"
+          data-testid="provider-select"
+          class="h-9 max-w-[220px] rounded-md border border-border bg-card px-2 text-sm"
+          :disabled="isProviderLocked(slot)"
+          :title="isProviderLocked(slot) ? 'Only one provider offers this model' : 'Provider offering this model'"
+          @change="onProviderChange(slot.slotId, asProviderId(($event.target as HTMLSelectElement).value))"
+        >
+          <option
+            v-for="p in providersForSlot(slot)"
             :key="p"
             :value="p"
           >
-            {{ providerLabels[p] }}
-          </option>
-        </select>
-        <select
-          :value="slot.modelId"
-          class="h-9 flex-1 min-w-[160px] rounded-md border border-border bg-card px-2 text-sm"
-          @change="providerStore.updateSlot(slot.slotId, slot.provider, ($event.target as HTMLSelectElement).value)"
-        >
-          <option
-            v-for="model in modelsForProvider(slot.provider)"
-            :key="model.id"
-            :value="model.id"
-          >
-            {{ model.label }}
+            {{ providerLabels[p] ?? p }}
           </option>
         </select>
         <UiBadge

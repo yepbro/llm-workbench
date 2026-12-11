@@ -10,7 +10,7 @@
  *
  * API keys are NOT stored here. Each cloud provider references an env variable
  * (`envKey`) that lives in `.env` (gitignored). Values are injected into the
- * client bundle via Nuxt public runtime config at build time — fine for a
+ * client bundle via the `__PROVIDER_KEYS__` define at build time — fine for a
  * local-first personal tool, never publish a build made with real keys.
  */
 
@@ -20,11 +20,15 @@ export interface ModelConfig {
   /** Model ID as sent to the provider API. */
   id: string
   label: string
+  /** Lab/company that released the model; groups the Compare selector. */
+  vendor: string
   /** USD per 1M input tokens, for metrics display only. */
   inputCostPer1M: number
   /** USD per 1M output tokens, for metrics display only. */
   outputCostPer1M: number
   contextLength?: number
+  /** Release date (YYYY-MM-DD) when known — newest models sort first. */
+  releasedAt?: string
 }
 
 export interface ProviderConfig {
@@ -61,10 +65,10 @@ export const PROVIDERS = [
     auth: 'bearer',
     envKey: 'ZAI_API_KEY',
     models: [
-      { id: 'glm-5.3-flash', label: 'GLM-5.3-Flash', inputCostPer1M: 0.15, outputCostPer1M: 0.5, contextLength: 1_000_000 },
-      { id: 'glm-5.3-flashx', label: 'GLM-5.3-FlashX', inputCostPer1M: 0.37, outputCostPer1M: 1.25, contextLength: 1_000_000 },
-      { id: 'glm-5.3', label: 'GLM-5.3', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000 },
-      { id: 'glm-5.4', label: 'GLM-5.4', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000 },
+      { id: 'glm-5.3-flash', label: 'GLM-5.3-Flash', vendor: 'Z.AI', inputCostPer1M: 0.15, outputCostPer1M: 0.5, contextLength: 1_000_000, releasedAt: '2026-08-26' },
+      { id: 'glm-5.3-flashx', label: 'GLM-5.3-FlashX', vendor: 'Z.AI', inputCostPer1M: 0.37, outputCostPer1M: 1.25, contextLength: 1_000_000 },
+      { id: 'glm-5.3', label: 'GLM-5.3', vendor: 'Z.AI', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000, releasedAt: '2026-08-14' },
+      { id: 'glm-5.4', label: 'GLM-5.4', vendor: 'Z.AI', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000, releasedAt: '2026-12-03' },
     ],
   },
   {
@@ -77,17 +81,17 @@ export const PROVIDERS = [
     extraHeaders: { 'User-Agent': 'llm-workbench/1.0' },
     sessionHeader: 'x-opencode-session',
     models: [
-      { id: 'subq-savant-1.4-free', label: 'SubQ Savant 1.4 (free)', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 4_194_304 },
-      { id: 'hy4-flash', label: 'Hy4 Flash', inputCostPer1M: 0.07, outputCostPer1M: 0.281, contextLength: 1_048_576 },
-      { id: 'mimo-v2.6-flash', label: 'MiMo-V2.6-Flash', inputCostPer1M: 0.14, outputCostPer1M: 0.28, contextLength: 1_048_576 },
-      { id: 'qwen3.8-flash', label: 'Qwen3.8 Flash', inputCostPer1M: 0.15, outputCostPer1M: 0.47, contextLength: 1_000_000 },
-      { id: 'glm-5.3-flash', label: 'GLM-5.3-Flash', inputCostPer1M: 0.15, outputCostPer1M: 0.5, contextLength: 1_000_000 },
-      { id: 'gpt-6-luna', label: 'GPT-6 Luna', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_050_000 },
-      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_000_000 },
-      { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000 },
-      { id: 'minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000 },
-      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', inputCostPer1M: 0.66, outputCostPer1M: 1.98, contextLength: 1_000_000 },
-      { id: 'glm-5.3', label: 'GLM-5.3', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000 },
+      { id: 'subq-savant-1.4-free', label: 'SubQ Savant 1.4 (free)', vendor: 'SubQuantum', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 4_194_304, releasedAt: '2026-12-06' },
+      { id: 'hy4-flash', label: 'Hy4 Flash', vendor: 'Tencent', inputCostPer1M: 0.07, outputCostPer1M: 0.281, contextLength: 1_048_576, releasedAt: '2026-11-30' },
+      { id: 'mimo-v2.6-flash', label: 'MiMo-V2.6-Flash', vendor: 'Xiaomi (MiMo)', inputCostPer1M: 0.14, outputCostPer1M: 0.28, contextLength: 1_048_576, releasedAt: '2026-09-22' },
+      { id: 'qwen3.8-flash', label: 'Qwen3.8 Flash', vendor: 'Alibaba (Qwen)', inputCostPer1M: 0.15, outputCostPer1M: 0.47, contextLength: 1_000_000, releasedAt: '2026-08-26' },
+      { id: 'glm-5.3-flash', label: 'GLM-5.3-Flash', vendor: 'Z.AI', inputCostPer1M: 0.15, outputCostPer1M: 0.5, contextLength: 1_000_000, releasedAt: '2026-08-26' },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna', vendor: 'OpenAI', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_050_000, releasedAt: '2026-09-22' },
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', vendor: 'Anthropic', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_000_000, releasedAt: '2026-10-07' },
+      { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', vendor: 'DeepSeek', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000, releasedAt: '2026-10-17' },
+      { id: 'minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', vendor: 'MiniMax', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000, releasedAt: '2026-10-19' },
+      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', vendor: 'DeepSeek', inputCostPer1M: 0.66, outputCostPer1M: 1.98, contextLength: 1_000_000, releasedAt: '2026-04-24' },
+      { id: 'glm-5.3', label: 'GLM-5.3', vendor: 'Z.AI', inputCostPer1M: 1.4, outputCostPer1M: 4.4, contextLength: 1_000_000, releasedAt: '2026-08-14' },
     ],
   },
   {
@@ -99,12 +103,12 @@ export const PROVIDERS = [
     envKey: 'OPENROUTER_API_KEY',
     extraHeaders: { 'X-Title': 'LLM Workbench' },
     models: [
-      { id: 'qwen/qwen3.7-flash', label: 'Qwen3.7 Flash', inputCostPer1M: 0.03, outputCostPer1M: 0.13, contextLength: 1_000_000 },
-      { id: 'deepseek/deepseek-v4.1-flash-1017', label: 'DeepSeek V4.1 Flash 1017', inputCostPer1M: 0.045, outputCostPer1M: 0.25, contextLength: 1_048_576 },
-      { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', inputCostPer1M: 0.05, outputCostPer1M: 0.4, contextLength: 400_000 },
-      { id: 'z-ai/glm-5.3-flash', label: 'GLM-5.3-Flash', inputCostPer1M: 0.105, outputCostPer1M: 0.34, contextLength: 1_048_576 },
-      { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', inputCostPer1M: 0.1, outputCostPer1M: 0.4, contextLength: 1_048_576 },
-      { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_000_000 },
+      { id: 'qwen/qwen3.7-flash', label: 'Qwen3.7 Flash', vendor: 'Alibaba (Qwen)', inputCostPer1M: 0.03, outputCostPer1M: 0.13, contextLength: 1_000_000, releasedAt: '2026-07-27' },
+      { id: 'deepseek/deepseek-v4.1-flash-1017', label: 'DeepSeek V4.1 Flash', vendor: 'DeepSeek', inputCostPer1M: 0.045, outputCostPer1M: 0.25, contextLength: 1_048_576, releasedAt: '2026-10-17' },
+      { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', vendor: 'OpenAI', inputCostPer1M: 0.05, outputCostPer1M: 0.4, contextLength: 400_000, releasedAt: '2025-08-07' },
+      { id: 'z-ai/glm-5.3-flash', label: 'GLM-5.3-Flash', vendor: 'Z.AI', inputCostPer1M: 0.105, outputCostPer1M: 0.34, contextLength: 1_048_576, releasedAt: '2026-08-26' },
+      { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', vendor: 'Google', inputCostPer1M: 0.1, outputCostPer1M: 0.4, contextLength: 1_048_576, releasedAt: '2025-07-22' },
+      { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', vendor: 'Anthropic', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_000_000, releasedAt: '2026-10-07' },
     ],
   },
   {
@@ -128,8 +132,8 @@ export const PROVIDERS = [
     // Static fallback when discovery cannot reach the daemon; live /api/tags
     // results override these.
     models: [
-      { id: 'llama3.2', label: 'Llama 3.2 (Ollama)', inputCostPer1M: 0, outputCostPer1M: 0 },
-      { id: 'mistral', label: 'Mistral (Ollama)', inputCostPer1M: 0, outputCostPer1M: 0 },
+      { id: 'llama3.2', label: 'Llama 3.2 (Ollama)', vendor: 'Ollama', inputCostPer1M: 0, outputCostPer1M: 0 },
+      { id: 'mistral', label: 'Mistral (Ollama)', vendor: 'Ollama', inputCostPer1M: 0, outputCostPer1M: 0 },
     ],
   },
 ] as const satisfies readonly ProviderConfig[]
