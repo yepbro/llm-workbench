@@ -186,7 +186,7 @@ async function detectLocal() {
           :aria-label="`Temperature for ${entryBySlotId[slot.slotId]?.model.label ?? slot.modelId}`"
           title="Temperature — clear to inherit the default from Generation"
           @change="onTemperatureChange(slot.slotId, ($event.target as HTMLInputElement).value)"
-        />
+        >
         <UiBadge
           :variant="providerStore.isProviderConfigured(slot.provider) ? 'success' : 'warning'"
         >

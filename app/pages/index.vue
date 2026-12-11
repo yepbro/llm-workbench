@@ -175,7 +175,6 @@ const languages: { id: ExportLanguage, labelKey: string }[] = [
         <PlaygroundGenerationControls />
         <PlaygroundAssertionsPanel />
         <PlaygroundJudgePanel />
-        <PlaygroundRagDocumentsPanel />
         <PlaygroundToolMockPanel />
       </div>
       <PlaygroundModelSelector />

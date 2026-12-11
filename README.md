@@ -51,7 +51,6 @@ Local provider endpoints (Ollama, LM Studio), air-gapped mode, and the stream pr
 - **History & library** — Save prompts with versioning and browse past executions
 - **MCP tools** — Connect HTTP, SSE, or local stdio Model Context Protocol servers and run live tools from Compare (stdio needs Node/Docker)
 - **LLM-as-a-Judge** — Optional evaluator model + rubrics on Compare and bulk dataset runs; scores stay local
-- **RAG documents** — Upload TXT/MD/PDF, embed locally (or via Ollama), retrieve top-K chunks into Compare prompts
 - **SDK export** — Official TypeScript clients, Vercel AI SDK, and LangChain snippets (plus existing fetch/cURL/PHP)
 - **Mobile-friendly** — Hamburger navigation menu on small screens
 

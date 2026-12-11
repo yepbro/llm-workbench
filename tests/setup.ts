@@ -12,7 +12,6 @@ import { useModelSlotsStore } from '../app/stores/useModelSlotsStore'
 import { useProviderStore } from '../app/stores/useProviderStore'
 import { useI18n } from '../app/composables/useI18n'
 import { useMcpStore } from '../app/stores/useMcpStore'
-import { useRagStore } from '../app/stores/useRagStore'
 import { installOfflineFetchGuard } from './offlineFetch'
 
 vi.stubGlobal('computed', computed)
@@ -32,7 +31,6 @@ vi.stubGlobal('usePromptStore', usePromptStore)
 vi.stubGlobal('useProviderStore', useProviderStore)
 vi.stubGlobal('useI18n', useI18n)
 vi.stubGlobal('useMcpStore', useMcpStore)
-vi.stubGlobal('useRagStore', useRagStore)
 vi.stubGlobal('useModelSlotsStore', useModelSlotsStore)
 vi.stubGlobal('useLocalDiscoveryStore', useLocalDiscoveryStore)
 

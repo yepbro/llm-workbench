@@ -35,7 +35,6 @@ Browser (SPA, ssr: false)
 | Proxy | `server/api/stream.post.ts` | Dev/Node stream proxy; fail-closed on invalid input |
 | MCP | `app/lib/mcp/`, `app/stores/useMcpStore.ts`, `server/api/mcp/` | Live MCP tools (HTTP/SSE in browser; stdio via Nitro) |
 | Judge | `app/lib/judge.ts`, `PlaygroundJudgePanel` | Optional LLM-as-a-Judge rubrics on Compare / bulk runs |
-| RAG | `app/lib/rag/`, `useRagStore`, `PlaygroundRagDocumentsPanel` | In-browser document chunking, local/Ollama embeddings, prompt injection |
 | i18n | `app/i18n/en.ts` | English message catalog (localization-ready) |
 
 
