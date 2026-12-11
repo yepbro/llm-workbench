@@ -31,3 +31,7 @@ coverage
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Local agent index artifacts (indexing is disabled for this repo)
+.opencode/
+.codegraphcontext/
