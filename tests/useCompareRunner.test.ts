@@ -233,6 +233,8 @@ describe('useCompareRunner', () => {
     expect(streamCompletion).toHaveBeenCalledTimes(2)
     const judgeReq = streamCompletion.mock.calls[1]?.[0]
     expect(judgeReq?.systemPrompt).toMatch(/LLM-as-a-Judge/i)
+    // With no input/question variable the judge input is the tagged composition.
+    expect(judgeReq?.userPrompt).toContain('<rules>\nExplain quantum computing')
     expect(promptStore.responses[0]?.judgeResult?.overall).toBe(5)
     expect(promptStore.responses[0]?.judgeResult?.pass).toBe(true)
   })
@@ -406,7 +408,7 @@ describe('useCompareRunner', () => {
     await runAll()
 
     const req = streamCompletion.mock.calls[0]?.[0] as { userPrompt?: string }
-    expect(req?.userPrompt).toContain('\n\nContext: wiki')
+    expect(req?.userPrompt).toContain('<data>\nContext: wiki\n</data>')
     // Store value stays raw (interpolation happens only in the request).
     expect(promptStore.userData).toBe('Context: {{dataset}}')
   })

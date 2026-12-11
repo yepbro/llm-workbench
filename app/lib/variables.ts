@@ -25,15 +25,24 @@ export function syncVariableKeys(
 }
 
 /**
- * Compose the final user message: interpolated prompt plus the interpolated
- * User Data block (when non-empty) after a blank line separator.
+ * Compose the final user message: the interpolated User Prompt becomes the
+ * `<rules>` block and the interpolated User Data (when non-empty) becomes
+ * the `<data>` block — tagged sections keep instructions and data apart.
+ * Whitespace-only sections are dropped.
  */
 export function composeUserMessage(
   userPrompt: string,
   userData: string,
   variables: PromptVariables,
 ): string {
-  const user = interpolateVariables(userPrompt, variables)
-  const data = interpolateVariables(userData, variables).trim()
-  return data ? `${user}\n\n${data}` : user
+  const rules = interpolateVariables(userPrompt, variables)
+  const data = interpolateVariables(userData, variables)
+  const sections: string[] = []
+  // Blank (whitespace-only) sections are dropped; kept content stays
+  // byte-faithful — trimming here would alter meaningful indentation.
+  // Note: the tags are formatting for the model, not a trust boundary —
+  // interpolated values are inserted verbatim and stay untrusted.
+  if (rules.trim()) sections.push(`<rules>\n${rules}\n</rules>`)
+  if (data.trim()) sections.push(`<data>\n${data}\n</data>`)
+  return sections.join('\n\n')
 }

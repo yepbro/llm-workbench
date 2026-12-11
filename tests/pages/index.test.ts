@@ -192,7 +192,7 @@ user from file
     await flushPromises()
 
     expect(streamCompletion).toHaveBeenCalledTimes(1)
-    expect(streamCompletion.mock.calls[0]?.[0]?.userPrompt).toBe('Explain bulk-topic')
+    expect(streamCompletion.mock.calls[0]?.[0]?.userPrompt).toBe('<rules>\nExplain bulk-topic\n</rules>')
     expect(wrapper.findComponent({ name: 'PlaygroundBulkDatasetPanel' }).props('results')).toHaveLength(1)
     expect(wrapper.findComponent({ name: 'PlaygroundBulkDatasetPanel' }).props('results')[0].status).toBe('done')
   })
@@ -251,6 +251,8 @@ user from file
     expect(wrapper.text()).toContain('Vercel AI SDK')
     expect(wrapper.text()).toContain('LangChain (TS)')
     expect(wrapper.text()).toContain('fetch(')
+    // The snippet composes the tagged user message.
+    expect(wrapper.text()).toContain('<rules>')
 
     const copyBtn = wrapper.findAll('button').find(b => b.text() === 'Copy')
     await copyBtn!.trigger('click')

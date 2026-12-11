@@ -40,12 +40,19 @@ describe('variables', () => {
     expect(vars).toEqual(['audience', 'topic', 'dataset'])
   })
 
-  it('composeUserMessage appends non-empty data and interpolates it', () => {
+  it('composeUserMessage tags non-empty sections and interpolates them', () => {
     expect(composeUserMessage('Explain {{topic}}.', '', { topic: 'quantum' }))
-      .toBe('Explain quantum.')
+      .toBe('<rules>\nExplain quantum.\n</rules>')
     expect(composeUserMessage('Explain {{topic}}.', 'Data: {{dataset}}', { topic: 'quantum', dataset: 'wiki' }))
-      .toBe('Explain quantum.\n\nData: wiki')
+      .toBe('<rules>\nExplain quantum.\n</rules>\n\n<data>\nData: wiki\n</data>')
     // Whitespace-only data is dropped.
-    expect(composeUserMessage('Hi.', '   ', {})).toBe('Hi.')
+    expect(composeUserMessage('Hi.', '   ', {})).toBe('<rules>\nHi.\n</rules>')
+    // Kept content stays byte-faithful — indentation is not trimmed away.
+    expect(composeUserMessage('  - item one', '', {})).toBe('<rules>\n  - item one\n</rules>')
+    // Whitespace-only prompt is dropped too — a data-only message is possible.
+    expect(composeUserMessage('  ', 'Row: 42', {})).toBe('<data>\nRow: 42\n</data>')
+    // Multi-line sections keep their inner formatting.
+    expect(composeUserMessage('Do A.\nThen B.', 'c1\nc2', {}))
+      .toBe('<rules>\nDo A.\nThen B.\n</rules>\n\n<data>\nc1\nc2\n</data>')
   })
 })

@@ -275,3 +275,33 @@
   fixtures intentionally keep general-pool ids to cover the documented
   `findJudgeModel ?? findModel` fallback.
 - **Checks (at merge):** lint, typecheck, 386/386 unit tests green.
+
+## D-014 — Tagged user message: <rules> and <data> blocks
+
+- **Context:** The composed user message sent to models was
+  `user prompt + blank line + User Data` — nothing structurally separated
+  instructions from data. The user asked for the User Prompt content inside
+  `<rules></rules>` and the User Data content inside `<data></data>`.
+- **Decision (branch `feature/tagged-user-message`):** `composeUserMessage`
+  (the single composition point — Run, bulk rows, tool follow-ups, the
+  judge "## Input / question" section and code-export snippets all consume
+  it) now emits `<rules>\n…\n</rules>` for the interpolated User Prompt and
+  `<data>\n…\n</data>` for the interpolated User Data, joined by a blank
+  line. Blank (whitespace-only) sections are dropped entirely, so a
+  data-only message is possible and an empty prompt no longer leaves a
+  stray `\n\n` prefix (behavior change vs D-009); kept content stays
+  byte-faithful (trim is used only for the emptiness check — indentation in
+  non-blank content survives). The tags are formatting for the model, not a
+  trust boundary: interpolated values (imported dataset cells included)
+  are inserted verbatim and stay untrusted. Raw fields stay untouched
+  everywhere they are stored/exported (`.prompt` files, saved prompts,
+  history, editor diffs) — only the wire composition is tagged.
+- **Review:** one round (deepseek-v4.1-flash), verdict PASS, 5×P3 — all
+  fixed: trim no longer alters non-blank content (+ indented-prompt test),
+  stale getter JSDoc updated (raw getters documented as untagged pieces),
+  judge-input and export-dialog tag assertions added, "formatting, not a
+  trust boundary" note added to D-014/CHANGELOG/variables.ts, and the
+  contradictory "appended to the user message" wording in the Unreleased
+  User Data bullet aligned with the tagged composition.
+- **Checks (at merge):** lint, typecheck, 386/386 unit tests green (also
+  under the offline deny-all-fetch proof).

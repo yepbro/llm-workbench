@@ -97,15 +97,17 @@ export const usePromptStore = defineStore('prompt', {
       return interpolateVariables(state.systemPrompt, state.variables)
     },
 
+    /** Interpolated prompt without tags — a raw piece, not the wire format. */
     interpolatedUserPrompt(state): string {
       return interpolateVariables(state.userPrompt, state.variables)
     },
 
+    /** Interpolated User Data without tags — a raw piece, not the wire format. */
     interpolatedUserData(state): string {
       return interpolateVariables(state.userData, state.variables).trim()
     },
 
-    /** Final user message: interpolated prompt + User Data block appended. */
+    /** Final user message on the wire: prompt in <rules>, User Data in <data>. */
     interpolatedUserMessage(state): string {
       return composeUserMessage(state.userPrompt, state.userData, state.variables)
     },

@@ -40,14 +40,14 @@ describe('usePromptStore', () => {
     expect(store.interpolatedUserPrompt).toBe('Hello Ada')
     expect(store.interpolatedSystemPrompt).toBe('Speak to students')
 
-    // User Data shares the variable pool and appends to the user message.
+    // User Data shares the variable pool and lands in the <data> block.
     store.userData = 'Reference: {{name}} docs'
     expect(store.detectedVariables).toEqual(expect.arrayContaining(['name', 'role']))
     expect(store.interpolatedUserData).toBe('Reference: Ada docs')
-    expect(store.interpolatedUserMessage).toBe('Hello Ada\n\nReference: Ada docs')
+    expect(store.interpolatedUserMessage).toBe('<rules>\nHello Ada\n</rules>\n\n<data>\nReference: Ada docs\n</data>')
 
     store.userData = '   '
-    expect(store.interpolatedUserMessage).toBe('Hello Ada')
+    expect(store.interpolatedUserMessage).toBe('<rules>\nHello Ada\n</rules>')
   })
 
   it('applyPromptFile restores userData', () => {
