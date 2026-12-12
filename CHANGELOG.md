@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Workflow `issue-in-progress.yml`: when a PR/branch links an issue, label `status: In Progress` and assign the author
 
 ### Fixed
+- Diagnosed the Z.AI "Insufficient balance or no resource package" (HTTP 429, code 1113) error on GLM-5.3-Flash compare runs: the request already targets the coding endpoint (`api.z.ai/api/coding/paas/v4`) with a correctly injected key — the failure is account-side (the `.env` `ZAI_API_KEY` is not bound to the GLM Coding Plan resource package). Fix is user-side: replace the key with the coding-plan key in `.env` and restart the dev server; no code change (see DECISIONS.md D-017)
 - `issue-in-progress.yml`: treat label/assign as best-effort so fork PRs do not fail the check when `GITHUB_TOKEN` lacks issues write
 
 ## [1.0.0] - 2026-09-21

@@ -346,3 +346,33 @@
   minimally sufficient — every rule must carry weight, no duplication of
   machine-local detail (that belongs to `DECISIONS.md`). Both rules are
   stated at the top of `AGENTS.md` itself.
+
+## D-017 — Z.AI "Insufficient balance / no resource package" (429, code 1113) is a key-account problem, not an endpoint bug
+
+- **Context:** A GLM-5.3-Flash compare run failed with Z.AI error
+  `1113` "Insufficient balance or no resource package. Please recharge."
+  (HTTP 429, ~1.7 s, Out 0 — rejection at the billing stage). Hypothesis was
+  that the request went to the wrong endpoint. Live probes with the `.env`
+  key disproved it: the registry `baseUrl`
+  `https://api.z.ai/api/coding/paas/v4` (used verbatim by
+  `buildProviderRequest`; the Nitro proxy never rewrites URLs) and the
+  general `https://api.z.ai/api/paas/v4` return identical 429/1113 for both
+  `glm-5.3-flash` and `glm-5.3`; an end-to-end POST to `/api/stream`
+  reproduces the exact card error. Empty or garbage bearer tokens get a
+  distinct `401 "token expired or incorrect"`, so the `.env` key
+  authenticates fine. An OpenCode Go probe (bearer + `x-opencode-session`)
+  returns 200, ruling out provider mis-resolution and proving the request
+  machinery works. The running dev server's bundle was verified to carry the
+  current `.env` key (sha256 fingerprint match; define inlined via
+  `vite/dist/client/env.mjs`).
+- **Decision:** No code change — the registry endpoint, model id, `envKey`
+  mapping and model→provider auto-resolution all work as designed. The
+  failure is account-side: the `ZAI_API_KEY` in `.env` is a valid Z.AI
+  platform key, but its account has no resource package bound — i.e. it is
+  not the key issued under the active GLM Coding Plan subscription (judge
+  calls via Z.AI in D-013 would fail the same way). Remedy is user-side:
+  put the coding-plan key into `.env` (worktree copies are independent per
+  D-015) and restart the dev server so the build-time define bakes it
+  (D-006). If Z.AI then rejects `glm-5.3-flash` with a model-level
+  error, switch the registry model id to `glm-5.3` — both ids passed auth
+  identically in these probes. Diagnosis noted in `CHANGELOG.md`.
