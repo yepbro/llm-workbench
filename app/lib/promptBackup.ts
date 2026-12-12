@@ -3,6 +3,7 @@
 
 import * as v from 'valibot'
 import { PROVIDER_IDS } from '~/config/providers'
+import { byteLength, MAX_ATTACHED_FILE_BYTES, MAX_TOTAL_ATTACHED_BYTES, sanitizeFileLabel, uniqueLabel } from '~/lib/attachedFiles'
 import { resolveGenerationParams } from '~/lib/generation'
 import { isSecretFrontmatterKey } from '~/lib/promptSecrets'
 import {
@@ -11,6 +12,7 @@ import {
   promptBackupSchema,
 } from '~/lib/schemas/promptBackup'
 import type {
+  AttachedFile,
   AssertionResult,
   AssertionSummary,
   ExecutionHistoryEntry,
@@ -116,6 +118,27 @@ function scrubAssertionResults(raw: unknown): AssertionResult[] | undefined {
   return results.length ? results : undefined
 }
 
+function scrubAttachedFiles(raw: unknown): AttachedFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const files: AttachedFile[] = []
+  const usedLabels = new Set<string>()
+  let totalLength = 0
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    if (typeof row.id !== 'string' || typeof row.name !== 'string' || typeof row.content !== 'string') continue
+    if (byteLength(row.content) > MAX_ATTACHED_FILE_BYTES) continue
+    if (totalLength + byteLength(row.content) > MAX_TOTAL_ATTACHED_BYTES) continue
+    const label = uniqueLabel(
+      sanitizeFileLabel(typeof row.label === 'string' ? row.label : '', `file-${files.length + 1}`),
+      usedLabels,
+    )
+    files.push({ id: row.id, name: row.name, label, content: row.content })
+    totalLength += row.content.length
+  }
+  return files.length ? files : undefined
+}
+
 function scrubResponse(raw: unknown): ModelResponse | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Record<string, unknown>
@@ -161,6 +184,7 @@ function scrubHistoryEntry(raw: unknown): ExecutionHistoryEntry | null {
     systemPrompt: item.systemPrompt,
     userPrompt: item.userPrompt,
     userData: typeof item.userData === 'string' ? item.userData : undefined,
+    attachedFiles: scrubAttachedFiles(item.attachedFiles),
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     models,
     responses,
@@ -178,6 +202,7 @@ function scrubRevision(raw: unknown): PromptRevision | null {
     systemPrompt: item.systemPrompt,
     userPrompt: item.userPrompt,
     userData: typeof item.userData === 'string' ? item.userData : undefined,
+    attachedFiles: scrubAttachedFiles(item.attachedFiles),
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     generation: scrubGeneration(item.generation as GenerationParams | undefined),
     savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date().toISOString(),
@@ -205,6 +230,7 @@ function scrubSavedPrompt(raw: unknown): SavedPrompt | null {
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
     userData: typeof item.userData === 'string' ? item.userData : undefined,
+    attachedFiles: scrubAttachedFiles(item.attachedFiles),
     variables: scrubVariables(item.variables as PromptVariables | undefined),
     model: typeof item.model === 'string' ? item.model : undefined,
     provider,
@@ -332,6 +358,7 @@ export interface SavedPromptDraft {
   variables: PromptVariables
   generation: GenerationParams
   userData?: string
+  attachedFiles?: AttachedFile[]
 }
 
 export interface UpsertSavedPromptResult {
@@ -363,6 +390,7 @@ export function upsertSavedPrompt(
           variables: { ...(existing.variables ?? {}) },
           generation: existing.generation,
           userData: existing.userData,
+          attachedFiles: existing.attachedFiles?.map(f => ({ ...f })),
           savedAt: existing.updatedAt,
         },
       ],
@@ -371,6 +399,7 @@ export function upsertSavedPrompt(
       variables: { ...draft.variables },
       generation: { ...draft.generation },
       userData: draft.userData ?? existing.userData,
+      attachedFiles: draft.attachedFiles?.map(f => ({ ...f })) ?? existing.attachedFiles,
       model: meta.model ?? existing.model,
       provider: meta.provider ?? existing.provider,
       tags,
@@ -397,6 +426,7 @@ export function upsertSavedPrompt(
     provider: meta.provider,
     generation: { ...draft.generation },
     userData: draft.userData,
+    attachedFiles: draft.attachedFiles?.map(f => ({ ...f })),
     revisions: [],
   }
   return {

@@ -12,6 +12,7 @@ import { parsePromptFile, serializePromptFile } from '~/lib/promptFile'
 import { composeUserMessage, detectVariables, interpolateVariables, syncVariableKeys } from '~/lib/variables'
 import { judgeModelsForProvider, judgeProviders } from '~/config/judgeModels'
 import type {
+  AttachedFile,
   ExecutionHistoryEntry,
   GenerationParams,
   JudgeConfig,
@@ -23,6 +24,7 @@ import type {
   SavedPrompt,
   AssertionRule,
 } from '~/types/llm'
+import { readAttachedFiles, sanitizeFileLabel, uniqueLabel } from '~/lib/attachedFiles'
 import { createAssertionId } from '~/lib/assertions'
 import { createDefaultJudgeConfig, createRubricId } from '~/lib/judge'
 import {
@@ -39,6 +41,7 @@ export const usePromptStore = defineStore('prompt', {
     systemPrompt: 'You are a helpful assistant.',
     userPrompt: 'Explain {{topic}} in simple terms for a {{audience}}.',
     userData: '',
+    attachedFiles: [] as AttachedFile[],
     variables: { topic: 'quantum computing', audience: 'beginner' } as PromptVariables,
     responses: [] as ModelResponse[],
     isRunning: false,
@@ -66,6 +69,7 @@ export const usePromptStore = defineStore('prompt', {
           userPrompt: prompt.userPrompt,
           variables: { ...(prompt.variables ?? {}) },
           userData: prompt.userData ?? '',
+          attachedFiles: prompt.attachedFiles?.map(f => ({ ...f })),
         })
         for (const revision of prompt.revisions ?? []) {
           snapshots.push({
@@ -76,6 +80,7 @@ export const usePromptStore = defineStore('prompt', {
             userPrompt: revision.userPrompt,
             variables: { ...revision.variables },
             userData: revision.userData ?? '',
+            attachedFiles: revision.attachedFiles?.map(f => ({ ...f })),
           })
         }
       }
@@ -88,6 +93,7 @@ export const usePromptStore = defineStore('prompt', {
           userPrompt: entry.userPrompt,
           variables: { ...entry.variables },
           userData: entry.userData ?? '',
+          attachedFiles: entry.attachedFiles?.map(f => ({ ...f })),
         })
       }
       return snapshots
@@ -107,9 +113,9 @@ export const usePromptStore = defineStore('prompt', {
       return interpolateVariables(state.userData, state.variables).trim()
     },
 
-    /** Final user message on the wire: prompt in <rules>, User Data in <data>. */
+    /** Final user message on the wire: prompt in <rules>, User Data plus attached files in <data>. */
     interpolatedUserMessage(state): string {
-      return composeUserMessage(state.userPrompt, state.userData, state.variables)
+      return composeUserMessage(state.userPrompt, state.userData, state.variables, state.attachedFiles)
     },
   },
 
@@ -140,6 +146,7 @@ export const usePromptStore = defineStore('prompt', {
         userPrompt: this.userPrompt,
         variables: { ...this.variables },
         userData: this.userData,
+        attachedFiles: this.attachedFiles.map(f => ({ ...f })),
         models,
         responses: JSON.parse(JSON.stringify(responses)),
         createdAt: new Date().toISOString(),
@@ -147,6 +154,32 @@ export const usePromptStore = defineStore('prompt', {
       }
       this.history.unshift(entry)
       if (this.history.length > 100) this.history.pop()
+    },
+
+    async addFiles(files: File[]) {
+      const { files: attached, rejected } = await readAttachedFiles(files, this.attachedFiles)
+      this.attachedFiles.push(...attached)
+      return { rejected }
+    },
+
+    updateFileLabel(id: string, label: string) {
+      const index = this.attachedFiles.findIndex(f => f.id === id)
+      if (index === -1) return
+      const used = new Set(
+        this.attachedFiles.filter((_, i) => i !== index).map(f => f.label),
+      )
+      this.attachedFiles[index]!.label = uniqueLabel(
+        sanitizeFileLabel(label, `file-${index + 1}`),
+        used,
+      )
+    },
+
+    removeFile(id: string) {
+      this.attachedFiles = this.attachedFiles.filter(f => f.id !== id)
+    },
+
+    clearFiles() {
+      this.attachedFiles = []
     },
 
     addAssertion(rule: Omit<AssertionRule, 'id'> & { id?: string }) {
@@ -220,6 +253,7 @@ export const usePromptStore = defineStore('prompt', {
           variables: this.variables,
           generation: this.generation,
           userData: this.userData,
+          attachedFiles: this.attachedFiles.map(f => ({ ...f })),
         },
         name,
         tags,
@@ -236,6 +270,7 @@ export const usePromptStore = defineStore('prompt', {
       this.systemPrompt = prompt.systemPrompt
       this.userPrompt = prompt.userPrompt
       this.userData = prompt.userData ?? ''
+      this.attachedFiles = (prompt.attachedFiles ?? []).map(f => ({ ...f }))
       this.variables = { ...(prompt.variables ?? {}) }
       this.generation = { ...(prompt.generation ?? {}) }
       this.syncVariablesFromPrompts()
@@ -247,6 +282,7 @@ export const usePromptStore = defineStore('prompt', {
       this.systemPrompt = entry.systemPrompt
       this.userPrompt = entry.userPrompt
       this.userData = entry.userData ?? ''
+      this.attachedFiles = (entry.attachedFiles ?? []).map(f => ({ ...f }))
       this.variables = { ...entry.variables }
       this.responses = JSON.parse(JSON.stringify(entry.responses))
     },
@@ -277,6 +313,9 @@ export const usePromptStore = defineStore('prompt', {
       this.systemPrompt = data.systemPrompt
       this.userPrompt = data.userPrompt
       this.userData = data.userData ?? ''
+      // The .prompt format does not store attachments — a load replaces the
+      // whole prompt context, stale files from the previous context drop.
+      this.attachedFiles = []
       this.variables = { ...data.variables }
       this.generation = { ...(data.generation ?? {}) }
       this.syncVariablesFromPrompts()

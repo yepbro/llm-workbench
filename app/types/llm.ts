@@ -145,6 +145,17 @@ export interface PromptFileData {
   userData?: string
 }
 
+/** A text file attached under User Data; its content is embedded verbatim. */
+export interface AttachedFile {
+  id: string
+  /** Original file name (display + default label source). */
+  name: string
+  /** Tag name wrapping the content inside the `<data>` block. */
+  label: string
+  /** Raw file content, embedded byte-faithfully — never interpolated. */
+  content: string
+}
+
 export interface PromptRevision {
   version: number
   systemPrompt: string
@@ -153,6 +164,7 @@ export interface PromptRevision {
   generation?: GenerationParams
   savedAt: string
   userData?: string
+  attachedFiles?: AttachedFile[]
 }
 
 export interface PromptSnapshot {
@@ -163,6 +175,7 @@ export interface PromptSnapshot {
   userPrompt: string
   variables: PromptVariables
   userData?: string
+  attachedFiles?: AttachedFile[]
 }
 
 export interface SavedPrompt {
@@ -180,6 +193,7 @@ export interface SavedPrompt {
   generation?: GenerationParams
   revisions: PromptRevision[]
   userData?: string
+  attachedFiles?: AttachedFile[]
 }
 
 export interface ExecutionHistoryEntry {
@@ -189,6 +203,7 @@ export interface ExecutionHistoryEntry {
   variables: PromptVariables
   models: SelectedModel[]
   userData?: string
+  attachedFiles?: AttachedFile[]
   responses: ModelResponse[]
   createdAt: string
   assertionSummary?: AssertionSummary

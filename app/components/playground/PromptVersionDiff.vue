@@ -38,6 +38,13 @@ const previousText = computed(() => {
   return formatPromptForDiff(snap.systemPrompt, snap.userPrompt, snap.userData)
 })
 
+function describeFiles(files: { name: string, label: string }[] | undefined): string {
+  return (files ?? []).map(f => `${f.name} (${f.label})`).join(', ') || 'none'
+}
+
+const currentFiles = computed(() => describeFiles(promptStore.attachedFiles))
+const previousFiles = computed(() => describeFiles(selected.value?.attachedFiles))
+
 const hunks = computed(() => diffLines(previousText.value, currentText.value))
 </script>
 
@@ -87,6 +94,9 @@ const hunks = computed(() => diffLines(previousText.value, currentText.value))
           class="px-3 whitespace-pre-wrap"
         >{{ line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' ' }} {{ line.text }}</div>
       </pre>
+      <p class="text-xs text-muted-foreground">
+        Attached files — current: {{ currentFiles }} · selected: {{ previousFiles }}
+      </p>
     </template>
   </div>
 </template>

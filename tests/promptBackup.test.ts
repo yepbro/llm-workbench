@@ -48,6 +48,93 @@ const savedPrompt = (id: string, name: string): SavedPrompt => ({
 })
 
 describe('promptBackup', () => {
+  it('carries attached files through export and import', () => {
+    const entry = historyEntry('h1')
+    entry.attachedFiles = [
+      { id: 'f1', name: 'spec.md', label: 'spec', content: 'file body' },
+    ]
+    const prompt = savedPrompt('s1', 'With files')
+    prompt.attachedFiles = [
+      { id: 'f2', name: 'faq.txt', label: 'faq', content: 'Q & A' },
+    ]
+
+    const parsed = parsePromptBackup(serializePromptBackup(createPromptBackup([entry], [prompt])))
+    expect(parsed.history[0]?.attachedFiles).toEqual([{ id: 'f1', name: 'spec.md', label: 'spec', content: 'file body' }])
+    expect(parsed.savedPrompts[0]?.attachedFiles).toEqual([{ id: 'f2', name: 'faq.txt', label: 'faq', content: 'Q & A' }])
+  })
+
+  it('scrubs malformed attached files instead of trusting them', () => {
+    const raw = {
+      version: PROMPT_BACKUP_VERSION,
+      history: [{
+        id: 'h1',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hello',
+        models: [],
+        responses: [],
+        attachedFiles: [
+          42,
+          { name: 1, label: 'ok', content: 'no id' },
+          { id: 'f1', name: 'spec.md', label: 'bad label!!', content: 'kept' },
+          { id: 'f2', name: 'empty.md', content: 'no label' },
+        ],
+        createdAt: '2026-09-16T10:00:00.000Z',
+      }],
+      savedPrompts: [],
+    }
+
+    const parsed = parsePromptBackup(JSON.stringify(raw))
+    expect(parsed.history[0]?.attachedFiles).toEqual([
+      { id: 'f1', name: 'spec.md', label: 'bad-label--', content: 'kept' },
+      { id: 'f2', name: 'empty.md', label: 'file-2', content: 'no label' },
+    ])
+  })
+
+  it('re-applies size caps and label de-duplication to imported files', () => {
+    const raw = {
+      version: PROMPT_BACKUP_VERSION,
+      history: [{
+        id: 'h1',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hello',
+        models: [],
+        responses: [],
+        attachedFiles: [
+          { id: 'huge', name: 'huge.md', label: 'huge', content: 'x'.repeat(3 * 1024 * 1024) },
+          { id: 's1', name: 'spec.md', label: 'spec', content: 'first' },
+          { id: 's2', name: 'spec2.md', label: 'spec', content: 'second' },
+        ],
+        createdAt: '2026-09-16T10:00:00.000Z',
+      }],
+      savedPrompts: [],
+    }
+
+    const parsed = parsePromptBackup(JSON.stringify(raw))
+    // The 3 MB file is dropped; duplicate labels get -2 suffixes.
+    expect(parsed.history[0]?.attachedFiles?.map(f => [f.id, f.label])).toEqual([
+      ['s1', 'spec'],
+      ['s2', 'spec-2'],
+    ])
+  })
+
+  it('drops attachedFiles for legacy backups without the field', () => {
+    const legacy = {
+      version: PROMPT_BACKUP_VERSION,
+      history: [{
+        id: 'h1',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hello',
+        models: [],
+        responses: [],
+        createdAt: '2026-09-16T10:00:00.000Z',
+      }],
+      savedPrompts: [],
+    }
+
+    const parsed = parsePromptBackup(JSON.stringify(legacy))
+    expect(parsed.history[0]?.attachedFiles).toBeUndefined()
+  })
+
   it('carries response temperature and cached tokens through export and import', () => {
     const entry = historyEntry('h1')
     entry.responses[0]!.provider = 'zai'

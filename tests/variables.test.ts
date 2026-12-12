@@ -55,4 +55,47 @@ describe('variables', () => {
     expect(composeUserMessage('Do A.\nThen B.', 'c1\nc2', {}))
       .toBe('<rules>\nDo A.\nThen B.\n</rules>\n\n<data>\nc1\nc2\n</data>')
   })
+
+  describe('attached files', () => {
+    const file = (label: string, content: string) => ({ id: label, name: `${label}.md`, label, content })
+
+    it('appends labeled file blocks after the User Data inside <data>', () => {
+      expect(composeUserMessage('Explain {{topic}}.', 'Notes follow.', { topic: 'quantum' }, [
+        file('spec', 'line one\nline two'),
+        file('faq', 'Q: why?'),
+      ])).toBe('<rules>\nExplain quantum.\n</rules>\n\n<data>\nNotes follow.\n\n<spec>\nline one\nline two\n</spec>\n\n<faq>\nQ: why?\n</faq>\n</data>')
+    })
+
+    it('creates the <data> block for files even when User Data is empty', () => {
+      expect(composeUserMessage('Hi.', '', {}, [file('doc', 'content')]))
+        .toBe('<rules>\nHi.\n</rules>\n\n<data>\n<doc>\ncontent\n</doc>\n</data>')
+    })
+
+    it('embeds file content verbatim — interpolation brackets are not replaced', () => {
+      const out = composeUserMessage('Hi.', '', { topic: 'quantum' }, [
+        file('raw', 'value: {{topic}} and {{missing}}'),
+      ])
+      expect(out).toContain('value: {{topic}} and {{missing}}')
+      expect(out).not.toContain('quantum')
+    })
+
+    it('is byte-identical when called without the 4th argument (legacy calls)', () => {
+      const userData = 'Row: 42'
+      const legacy = composeUserMessage('Explain.', userData, { topic: 'quantum' })
+      const explicit = composeUserMessage('Explain.', userData, { topic: 'quantum' }, [])
+      expect(explicit).toBe(legacy)
+    })
+
+    it('keeps the output unchanged when there are no files and no data', () => {
+      const noFiles = composeUserMessage('Hi.', '   ', {})
+      expect(noFiles).toBe('<rules>\nHi.\n</rules>')
+      expect(noFiles).not.toContain('<data>')
+    })
+
+    it('keeps file content byte-faithful (no trimming)', () => {
+      const content = '  indented line  \n\n\ttabbed'
+      const out = composeUserMessage('Hi.', '', {}, [file('doc', content)])
+      expect(out).toBe(`<rules>\nHi.\n</rules>\n\n<data>\n<doc>\n${content}\n</doc>\n</data>`)
+    })
+  })
 })

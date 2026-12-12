@@ -502,6 +502,56 @@ describe('useCompareRunner', () => {
     expect(second?.userPrompt).not.toContain('wiki-a')
   })
 
+  it('attached file content is included in the input token estimate', async () => {
+    const promptStore = usePromptStore()
+    promptStore.attachedFiles = [
+      { id: 'f1', name: 'doc.md', label: 'doc', content: 'payload '.repeat(200) },
+    ]
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    const { estimateTokens } = useCostCalculator()
+    const expected = estimateTokens(promptStore.interpolatedSystemPrompt + promptStore.interpolatedUserMessage)
+    const inputTokens = promptStore.responses[0]?.metrics.inputTokens ?? 0
+    expect(inputTokens).toBe(expected)
+    // The file payload is counted (strictly more than prompts alone).
+    expect(inputTokens).toBeGreaterThan(estimateTokens(promptStore.interpolatedSystemPrompt))
+  })
+
+  it('runBulkDataset composes attached files into rows and the judge input', async () => {
+    streamCompletion.mockImplementation(async (_req, handlers) => {
+      handlers.onChunk('ok')
+      handlers.onDone()
+    })
+
+    const promptStore = usePromptStore()
+    promptStore.attachedFiles = [{ id: 'f1', name: 'doc.md', label: 'doc', content: 'file body' }]
+    promptStore.judge = {
+      enabled: true,
+      provider: 'zai',
+      modelId: 'glm-5.3-flash',
+      scale: 5,
+      passThreshold: 3,
+      rubrics: [{ id: 'r1', name: 'Accuracy', description: 'Correctness', enabled: true }],
+    }
+
+    const { runBulkDataset } = useCompareRunner()
+    await runBulkDataset({
+      rows: [{ topic: 'quantum' }],
+      mapping: { topic: 'topic' },
+    })
+
+    // The row request carries the labeled file block inside <data>.
+    const rowReq = streamCompletion.mock.calls[0]?.[0] as { userPrompt?: string }
+    expect(rowReq?.userPrompt).toContain('<doc>\nfile body\n</doc>')
+
+    // The judge input rides the same composed message (2nd call = evaluator).
+    const judgeReq = streamCompletion.mock.calls[1]?.[0] as { systemPrompt?: string, userPrompt?: string }
+    expect(judgeReq?.systemPrompt).toMatch(/LLM-as-a-Judge/i)
+    expect(judgeReq?.userPrompt).toContain('file body')
+  })
+
   it('runAll uses the per-slot temperature with the global default as fallback', async () => {
     const promptStore = usePromptStore()
     promptStore.generation = { temperature: 0.7, maxTokens: 4096 }

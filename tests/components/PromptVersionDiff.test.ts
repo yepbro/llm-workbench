@@ -63,4 +63,22 @@ describe('PromptVersionDiff', () => {
     expect(wrapper.text()).not.toContain('Save a prompt or run Compare')
     expect(wrapper.find('select').exists()).toBe(true)
   })
+
+  it('shows the attachment names and labels of the compared versions', async () => {
+    const pinia = createTestingPinia({ stubActions: false, createSpy: vi.fn })
+    setActivePinia(pinia)
+    const store = usePromptStore()
+    store.systemPrompt = 'Same'
+    store.userPrompt = 'Same'
+    store.attachedFiles = [{ id: 'f1', name: 'spec.md', label: 'spec', content: 'body' }]
+    store.savePrompt('With files')
+    store.attachedFiles = []
+
+    const wrapper = mount(PromptVersionDiff, { global: { plugins: [pinia] } })
+    await wrapper.get('select').setValue(store.promptSnapshots[0]!.id)
+
+    expect(wrapper.text()).toContain('Attached files')
+    expect(wrapper.text()).toContain('current: none')
+    expect(wrapper.text()).toContain('selected: spec.md (spec)')
+  })
 })

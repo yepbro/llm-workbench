@@ -532,7 +532,7 @@ export function useCompareRunner() {
       const vars: PromptVariables = caseResult.variables
       const prompts = {
         systemPrompt: interpolateVariables(promptStore.systemPrompt, vars),
-        userPrompt: composeUserMessage(promptStore.userPrompt, promptStore.userData, vars),
+        userPrompt: composeUserMessage(promptStore.userPrompt, promptStore.userData, vars, promptStore.attachedFiles),
       }
 
       const modelResults = await Promise.all(

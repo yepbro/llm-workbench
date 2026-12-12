@@ -261,4 +261,116 @@ imported user
     expect(store.judge.provider).toBe('zai')
     expect(store.judge.modelId).toBe('glm-5.4')
   })
+
+  describe('attachedFiles', () => {
+    const makeFile = (name: string, content: string, size = content.length): File =>
+      ({ name, size, type: 'text/plain', text: async () => content }) as unknown as File
+    const attachedFile = (label: string, content = 'content') => ({
+      id: label,
+      name: `${label}.md`,
+      label,
+      content,
+    })
+
+    it('adds files with sanitized, de-duplicated labels', async () => {
+      const store = usePromptStore()
+      await store.addFiles([makeFile('My Spec!.md', 'one'), makeFile('My Spec!.md', 'two')])
+      expect(store.attachedFiles.map(f => f.label)).toEqual(['My-Spec-', 'My-Spec--2'])
+      expect(store.attachedFiles[0]?.content).toBe('one')
+    })
+
+    it('updates labels with sanitization, a file-N fallback and de-duplication', async () => {
+      const store = usePromptStore()
+      await store.addFiles([makeFile('notes.md', 'x'), makeFile('spec.md', 'y')])
+      const firstId = store.attachedFiles[0]!.id
+
+      store.updateFileLabel(firstId, '  spec v2! ')
+      expect(store.attachedFiles[0]?.label).toBe('spec-v2-')
+
+      // Collision with the second file's label → -2 suffix.
+      store.updateFileLabel(firstId, 'spec')
+      expect(store.attachedFiles[0]?.label).toBe('spec-2')
+
+      store.updateFileLabel(firstId, '   ')
+      expect(store.attachedFiles[0]?.label).toBe('file-1')
+
+      // Unknown ids are ignored.
+      store.updateFileLabel('nope', 'hacked')
+      expect(store.attachedFiles).toHaveLength(2)
+    })
+
+    it('removes single files and clears the rest', async () => {
+      const store = usePromptStore()
+      await store.addFiles([makeFile('a.md', 'a'), makeFile('b.md', 'b')])
+      const first = store.attachedFiles[0]!.id
+
+      store.removeFile(first)
+      expect(store.attachedFiles.map(f => f.name)).toEqual(['b.md'])
+
+      store.clearFiles()
+      expect(store.attachedFiles).toEqual([])
+    })
+
+    it('round-trips files through saved prompts, revisions and history', async () => {
+      const store = usePromptStore()
+      await store.addFiles([makeFile('doc.md', 'file body')])
+      store.userData = 'inline data'
+
+      store.savePrompt('With files')
+      const saved = store.savedPrompts[0]
+      expect(saved?.attachedFiles?.[0]?.label).toBe('doc')
+
+      store.clearFiles()
+      store.loadPrompt(saved!.id)
+      expect(store.attachedFiles.map(f => f.label)).toEqual(['doc'])
+
+      store.setResponses([])
+      store.addToHistory([], [])
+      expect(store.history[0]?.attachedFiles?.[0]?.content).toBe('file body')
+
+      store.clearFiles()
+      store.loadFromHistory(store.history[0]!.id)
+      expect(store.attachedFiles.map(f => f.label)).toEqual(['doc'])
+    })
+
+    it('resets to empty for legacy saved prompts without the field', () => {
+      const store = usePromptStore()
+      store.attachedFiles = [attachedFile('legacy')]
+      store.savedPrompts = [{
+        id: 'legacy-prompt',
+        name: 'Legacy',
+        systemPrompt: 's',
+        userPrompt: 'u',
+        tags: [],
+        version: 1,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        variables: {},
+        revisions: [],
+      }]
+
+      store.loadPrompt('legacy-prompt')
+      expect(store.attachedFiles).toEqual([])
+    })
+
+    it('clears attachments when a .prompt file replaces the context', () => {
+      const store = usePromptStore()
+      store.attachedFiles = [attachedFile('stale')]
+
+      store.applyPromptFile({
+        variables: {},
+        systemPrompt: 's',
+        userPrompt: 'u',
+      })
+      expect(store.attachedFiles).toEqual([])
+    })
+
+    it('keeps files out of the variable pool', async () => {
+      const store = usePromptStore()
+      store.systemPrompt = 'Static system prompt.'
+      store.userPrompt = 'Static user prompt.'
+      await store.addFiles([makeFile('raw.md', 'value {{topic}}')])
+      expect(store.detectedVariables).not.toContain('topic')
+    })
+  })
 })

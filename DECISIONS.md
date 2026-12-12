@@ -509,6 +509,52 @@
   only, and the stored history entry still reflects the original run;
   bulk dataset rows have no retry.
 
+## D-023 — Labeled text files attached to User Data
+
+- **Context:** The User Data block needed a way to bring in longer
+  reference material: the user attaches text/Markdown files and gives
+  each one a label; the label becomes a tag wrapping the file content
+  inside the `<data>` block of the composed user message (D-014
+  composition: `<rules>` + `<data>`).
+- **Decision (branch `feat/attach-user-data-files`):** The store holds
+  `attachedFiles: { id, name, label, content }[]` with `addFiles`,
+  `updateFileLabel`, `removeFile`, `clearFiles`. Labels sanitize to
+  `[A-Za-z0-9_.-]` (everything else → `-`; a label left without a single
+  ASCII alphanumeric — e.g. a Cyrillic-only name — falls back to `file-N`)
+  and de-
+  duplicate against existing ones (`-2`, `-3`, …); the default label is
+  the file name without its extension. `composeUserMessage` gained an
+  optional 4th parameter — legacy 3-arg calls are byte-identical. File
+  content is embedded **verbatim inside `<data>`** (no trimming, no
+  interpolation — `{{var}}` in a file stays `{{var}}`); files never
+  join the variable pool. Files alone produce a `<data>` block; with no
+  files and empty data the output is unchanged to the byte. The picker
+  accepts `.txt`/`.md` (`text/plain`, `text/markdown`), multiple files;
+  a file larger than **512 KB** (`MAX_ATTACHED_FILE_BYTES`) or empty is
+  rejected with an inline warning (no `alert()`). The files flow into
+  Run/bulk/judge/code exports through the single composition point
+  (`interpolatedUserMessage`), and the token estimate counts them
+  (`estimateTokens` runs over the composed message). Persistence: saved
+  prompts, revisions and history entries carry `attachedFiles`; the
+  load paths restore them; records without the field load as `[]`.
+  Backups carry files through the scrubber (string-typed fields only,
+  label re-sanitized with a `file-N` fallback, malformed rows dropped,
+  per-file and total size caps re-applied, labels de-duplicated).
+  Bulk runs compose through the same `composeUserMessage`, so attached
+  files reach bulk rows and the bulk judge input too. Limits: one file
+  ≤ 512 KB, the whole attached set ≤ 2 MB of content (constants in
+  `app/lib/attachedFiles.ts`); type is validated by extension
+  (.txt/.md/.markdown) or MIME (text/plain, text/markdown) — the
+  accept attribute is only a browser hint. Known limitation: history
+  persists responses wholesale into localStorage with no write-failure
+  handling around `setItem`; the total cap exists as mitigation, but a
+  full quota error path is out of scope.
+- **Non-goals:** the `.prompt` file format is not extended (saved
+  `.prompt` files neither store nor restore attachments, and importing
+  one replaces the whole prompt context — attachments drop); attached
+  files are not part of the variable pool; binary formats are not
+  supported.
+
 ## D-021 — Muse Spark 1.3 and 1.2 Contributor dropped from the model catalog
 
 - **Context:** User decision, not negotiable: remove
