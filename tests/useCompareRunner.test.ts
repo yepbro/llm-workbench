@@ -542,7 +542,7 @@ describe('useCompareRunner', () => {
       mapping: { topic: 'topic' },
     })
 
-    // The row request carries the labeled file block inside <data>.
+    // The row request carries the labeled file section alongside <data>.
     const rowReq = streamCompletion.mock.calls[0]?.[0] as { userPrompt?: string }
     expect(rowReq?.userPrompt).toContain('<doc>\nfile body\n</doc>')
 

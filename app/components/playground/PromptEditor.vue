@@ -80,7 +80,7 @@ function describeRejected(rejected: RejectedFile[]): string[] {
           Attach files
         </UiButton>
         <p class="mt-1 text-xs text-muted-foreground">
-          Text or Markdown up to {{ MAX_ATTACHED_FILE_BYTES / 1024 }} KB; each file becomes a labeled block inside the User Data section.
+          Text or Markdown up to {{ MAX_ATTACHED_FILE_BYTES / 1024 }} KB; each file becomes its own labeled section alongside the rules and data blocks.
         </p>
         <ul v-if="warnings.length" aria-live="polite" class="mt-2 space-y-1">
           <li v-for="(warning, index) in warnings" :key="`warning-${index}`" class="text-xs text-amber-500">

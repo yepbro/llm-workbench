@@ -150,7 +150,7 @@ export interface AttachedFile {
   id: string
   /** Original file name (display + default label source). */
   name: string
-  /** Tag name wrapping the content inside the `<data>` block. */
+  /** Tag name wrapping the content in a top-level section alongside `<rules>`/`<data>`. */
   label: string
   /** Raw file content, embedded byte-faithfully — never interpolated. */
   content: string

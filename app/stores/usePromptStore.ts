@@ -24,7 +24,7 @@ import type {
   SavedPrompt,
   AssertionRule,
 } from '~/types/llm'
-import { readAttachedFiles, sanitizeFileLabel, uniqueLabel } from '~/lib/attachedFiles'
+import { readAttachedFiles, RESERVED_LABELS, sanitizeFileLabel, uniqueLabel } from '~/lib/attachedFiles'
 import { createAssertionId } from '~/lib/assertions'
 import { createDefaultJudgeConfig, createRubricId } from '~/lib/judge'
 import {
@@ -113,7 +113,7 @@ export const usePromptStore = defineStore('prompt', {
       return interpolateVariables(state.userData, state.variables).trim()
     },
 
-    /** Final user message on the wire: prompt in <rules>, User Data plus attached files in <data>. */
+    /** Final user message on the wire: prompt in <rules>, User Data in <data>, attached files as top-level sections. */
     interpolatedUserMessage(state): string {
       return composeUserMessage(state.userPrompt, state.userData, state.variables, state.attachedFiles)
     },
@@ -165,9 +165,10 @@ export const usePromptStore = defineStore('prompt', {
     updateFileLabel(id: string, label: string) {
       const index = this.attachedFiles.findIndex(f => f.id === id)
       if (index === -1) return
-      const used = new Set(
-        this.attachedFiles.filter((_, i) => i !== index).map(f => f.label),
-      )
+      const used = new Set([
+        ...this.attachedFiles.filter((_, i) => i !== index).map(f => f.label),
+        ...RESERVED_LABELS,
+      ])
       this.attachedFiles[index]!.label = uniqueLabel(
         sanitizeFileLabel(label, `file-${index + 1}`),
         used,

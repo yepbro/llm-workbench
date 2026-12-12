@@ -291,6 +291,10 @@ imported user
       store.updateFileLabel(firstId, 'spec')
       expect(store.attachedFiles[0]?.label).toBe('spec-2')
 
+      // Reserved tag names of the built-in sections get suffixed too.
+      store.updateFileLabel(firstId, 'data')
+      expect(store.attachedFiles[0]?.label).toBe('data-2')
+
       store.updateFileLabel(firstId, '   ')
       expect(store.attachedFiles[0]?.label).toBe('file-1')
 

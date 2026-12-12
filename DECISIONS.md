@@ -514,21 +514,25 @@
 - **Context:** The User Data block needed a way to bring in longer
   reference material: the user attaches text/Markdown files and gives
   each one a label; the label becomes a tag wrapping the file content
-  inside the `<data>` block of the composed user message (D-014
-  composition: `<rules>` + `<data>`).
+  as a top-level section of the composed user message — a sibling of
+  the `<rules>` and `<data>` blocks (D-014 composition).
 - **Decision (branch `feat/attach-user-data-files`):** The store holds
   `attachedFiles: { id, name, label, content }[]` with `addFiles`,
   `updateFileLabel`, `removeFile`, `clearFiles`. Labels sanitize to
   `[A-Za-z0-9_.-]` (everything else → `-`; a label left without a single
-  ASCII alphanumeric — e.g. a Cyrillic-only name — falls back to `file-N`)
-  and de-
-  duplicate against existing ones (`-2`, `-3`, …); the default label is
+  ASCII alphanumeric — e.g. a Cyrillic-only name — falls back to `file-N`) —
+  de-duplicated against the set, with the built-in tag names `rules`/`data`
+  reserved for the built-in sections (a file colliding with them suffixes
+  as `data-2`); the default label is
   the file name without its extension. `composeUserMessage` gained an
   optional 4th parameter — legacy 3-arg calls are byte-identical. File
-  content is embedded **verbatim inside `<data>`** (no trimming, no
-  interpolation — `{{var}}` in a file stays `{{var}}`); files never
-  join the variable pool. Files alone produce a `<data>` block; with no
-  files and empty data the output is unchanged to the byte. The picker
+  content is embedded **verbatim as its own top-level `<label>` section**
+  (no trimming, no interpolation — `{{var}}` in a file stays `{{var}}`);
+  files never join the variable pool. Section order: `<rules>` →
+  `<data>` (only when the User Data text is non-empty) → file sections
+  in attachment order. Files render even when the User Data text is
+  empty; with no files and empty data the output is unchanged to the
+  byte. The picker
   accepts `.txt`/`.md` (`text/plain`, `text/markdown`), multiple files;
   a file larger than **512 KB** (`MAX_ATTACHED_FILE_BYTES`) or empty is
   rejected with an inline warning (no `alert()`). The files flow into

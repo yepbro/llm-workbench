@@ -59,16 +59,23 @@ describe('variables', () => {
   describe('attached files', () => {
     const file = (label: string, content: string) => ({ id: label, name: `${label}.md`, label, content })
 
-    it('appends labeled file blocks after the User Data inside <data>', () => {
+    it('renders files as top-level sections after <data>', () => {
       expect(composeUserMessage('Explain {{topic}}.', 'Notes follow.', { topic: 'quantum' }, [
         file('spec', 'line one\nline two'),
         file('faq', 'Q: why?'),
-      ])).toBe('<rules>\nExplain quantum.\n</rules>\n\n<data>\nNotes follow.\n\n<spec>\nline one\nline two\n</spec>\n\n<faq>\nQ: why?\n</faq>\n</data>')
+      ])).toBe('<rules>\nExplain quantum.\n</rules>\n\n<data>\nNotes follow.\n</data>\n\n<spec>\nline one\nline two\n</spec>\n\n<faq>\nQ: why?\n</faq>')
     })
 
-    it('creates the <data> block for files even when User Data is empty', () => {
+    it('renders file sections without <data> when User Data is empty', () => {
       expect(composeUserMessage('Hi.', '', {}, [file('doc', 'content')]))
-        .toBe('<rules>\nHi.\n</rules>\n\n<data>\n<doc>\ncontent\n</doc>\n</data>')
+        .toBe('<rules>\nHi.\n</rules>\n\n<doc>\ncontent\n</doc>')
+      expect(composeUserMessage('Hi.', '', {}, [file('doc', 'content')]).includes('<data>')).toBe(false)
+    })
+
+    it('drops whitespace-only User Data while file sections still render', () => {
+      const out = composeUserMessage('Hi.', '   ', {}, [file('doc', 'content')])
+      expect(out.includes('<data>')).toBe(false)
+      expect(out).toContain('<doc>\ncontent\n</doc>')
     })
 
     it('embeds file content verbatim — interpolation brackets are not replaced', () => {
@@ -95,7 +102,7 @@ describe('variables', () => {
     it('keeps file content byte-faithful (no trimming)', () => {
       const content = '  indented line  \n\n\ttabbed'
       const out = composeUserMessage('Hi.', '', {}, [file('doc', content)])
-      expect(out).toBe(`<rules>\nHi.\n</rules>\n\n<data>\n<doc>\n${content}\n</doc>\n</data>`)
+      expect(out).toBe(`<rules>\nHi.\n</rules>\n\n<doc>\n${content}\n</doc>`)
     })
   })
 })

@@ -20,6 +20,9 @@ const TEXT_MIME_TYPES = ['text/plain', 'text/markdown']
 /** Characters allowed in a file label (used verbatim as an XML-ish tag). */
 const LABEL_ALLOWED = /[^A-Za-z0-9_.-]/g
 
+/** Tag names taken by the built-in sections; file labels get collision suffixes. */
+export const RESERVED_LABELS = ['rules', 'data'] as const
+
 /** Strip the extension from a file name — the default label source. */
 export function defaultLabelFromName(name: string): string {
   return name.replace(/\.[^.]+$/, '')
@@ -79,7 +82,7 @@ export async function readAttachedFiles(
   existing: AttachedFile[],
 ): Promise<{ files: AttachedFile[], rejected: RejectedFile[] }> {
   const rejected: RejectedFile[] = []
-  const used = new Set(existing.map(f => f.label))
+  const used = new Set([...existing.map(f => f.label), ...RESERVED_LABELS])
   let totalLength = existing.reduce((sum, f) => sum + byteLength(f.content), 0)
 
   const attached: AttachedFile[] = []

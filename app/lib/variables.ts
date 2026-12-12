@@ -28,10 +28,11 @@ export function syncVariableKeys(
  * Compose the final user message: the interpolated User Prompt becomes the
  * `<rules>` block and the interpolated User Data (when non-empty) becomes
  * the `<data>` block — tagged sections keep instructions and data apart.
- * Attached files are appended inside `<data>` as `<label>`-tagged blocks
- * with their content byte-faithful and **never interpolated** — file text
- * is data, not a variable pool. Whitespace-only sections are dropped, but
- * files alone still produce a `<data>` block.
+ * Each attached file renders as its own **top-level section** — a sibling
+ * of `<rules>`/`<data>`, ordered after `<data>` — labeled `<label>`…`</label>`
+ * with its content byte-faithful and **never interpolated** (file text is
+ * data, not a variable pool). Whitespace-only sections are dropped; files
+ * render even when the User Data text is empty.
  */
 export function composeUserMessage(
   userPrompt: string,
@@ -45,13 +46,11 @@ export function composeUserMessage(
   // byte-faithful — trimming here would alter meaningful indentation.
   // Note: the tags are formatting for the model, not a trust boundary —
   // interpolated values are inserted verbatim and stay untrusted.
-  const dataParts: string[] = []
-  if (data.trim()) dataParts.push(data)
-  for (const file of attachedFiles) {
-    dataParts.push(`<${file.label}>\n${file.content}\n</${file.label}>`)
-  }
   const sections: string[] = []
   if (rules.trim()) sections.push(`<rules>\n${rules}\n</rules>`)
-  if (dataParts.length) sections.push(`<data>\n${dataParts.join('\n\n')}\n</data>`)
+  if (data.trim()) sections.push(`<data>\n${data}\n</data>`)
+  for (const file of attachedFiles) {
+    sections.push(`<${file.label}>\n${file.content}\n</${file.label}>`)
+  }
   return sections.join('\n\n')
 }

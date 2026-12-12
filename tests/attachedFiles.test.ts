@@ -83,8 +83,12 @@ describe('attachedFiles', () => {
     expect(rejected).toEqual([{ name: 'empty.txt', reason: 'empty file' }])
   })
 
-  it('rejects a file that would push the set past the total cap', async () => {
-    const filler = 'x'.repeat(MAX_ATTACHED_FILE_BYTES)
+  it('reserves the built-in tag names for file labels', async () => {
+    const { files } = await readAttachedFiles([makeFile('data.md', 'body')], [])
+    expect(files.map(f => f.label)).toEqual(['data-2'])
+  })
+
+  it('rejects a file that would push the set past the total cap', async () => {    const filler = 'x'.repeat(MAX_ATTACHED_FILE_BYTES)
     const existingSet = [existing('a', filler), existing('b', filler), existing('c', filler), existing('d', filler)]
     // 4 × 512 KB = 2 MB used; anything more is over the total cap.
     const { files, rejected } = await readAttachedFiles(
