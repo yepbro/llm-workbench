@@ -337,3 +337,12 @@
   kill a foreign process (review P1-3). Playwright browsers stay in the
   shared OS cache (D-003). Project-level bootstrap rules documented in a new
   project `AGENTS.md`.
+
+## D-016 — Language and AGENTS.md style rules
+
+- **Context:** User mandate after D-015 landed: unify the project language
+  and keep agent instructions lean.
+- **Decision:** All project content is English. `AGENTS.md` stays brief and
+  minimally sufficient — every rule must carry weight, no duplication of
+  machine-local detail (that belongs to `DECISIONS.md`). Both rules are
+  stated at the top of `AGENTS.md` itself.
