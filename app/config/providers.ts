@@ -80,7 +80,6 @@ export const PROVIDERS = [
     models: [
       { id: 'subq-savant-1.4-free', label: 'SubQ Savant 1.4 (free)', vendor: 'Subquadratic', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 4_194_304, releasedAt: '2026-12-06' },
       { id: 'muse-ember-1.1-free', label: 'Muse Ember 1.1 (free)', vendor: 'Meta', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_048_576, releasedAt: '2026-12-09' },
-      { id: 'iceman-contributor-free', label: 'Iceman Contributor (free)', vendor: 'Iceman', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 262_144, releasedAt: '2026-10-24' },
       { id: 'beam-contributor', label: 'Beam Contributor (free)', vendor: 'Reflection', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_048_576, releasedAt: '2026-12-01' },
       { id: 'hy4-flash', label: 'Hy4 Flash', vendor: 'Tencent', inputCostPer1M: 0.07, outputCostPer1M: 0.281, contextLength: 1_048_576, releasedAt: '2026-11-30' },
       { id: 'muse-spark-1.3-contributor', label: 'Muse Spark 1.3 Contributor', vendor: 'Meta', inputCostPer1M: 0.1, outputCostPer1M: 0.2, contextLength: 1_048_576, releasedAt: '2026-09-02' },
@@ -88,8 +87,6 @@ export const PROVIDERS = [
       { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash 1017', vendor: 'DeepSeek', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000, releasedAt: '2026-10-17' },
       { id: 'mimo-v2.6-flash', label: 'MiMo-V2.6-Flash', vendor: 'Xiaomi (MiMo)', inputCostPer1M: 0.14, outputCostPer1M: 0.28, contextLength: 1_048_576, releasedAt: '2026-09-22' },
       { id: 'longcat-2.5', label: 'LongCat-2.5', vendor: 'Meituan (LongCat)', inputCostPer1M: 0.3, outputCostPer1M: 1.2, contextLength: 1_000_000, releasedAt: '2026-11-02' },
-      { id: 'qwen3.8-flash', label: 'Qwen3.8 Flash', vendor: 'Alibaba (Qwen)', inputCostPer1M: 0.15, outputCostPer1M: 0.47, contextLength: 1_000_000, releasedAt: '2026-08-26' },
-      { id: 'qwen3.7-plus', label: 'Qwen3.7 Plus', vendor: 'Alibaba (Qwen)', inputCostPer1M: 0.4, outputCostPer1M: 1.6, contextLength: 1_000_000, releasedAt: '2026-06-02' },
       { id: 'gpt-6-luna', label: 'GPT-6 Luna', vendor: 'OpenAI', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_050_000, releasedAt: '2026-09-22' },
       { id: 'minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', vendor: 'MiniMax', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000, releasedAt: '2026-10-19' },
       { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', vendor: 'Anthropic', inputCostPer1M: 0.1, outputCostPer1M: 0.5, contextLength: 1_000_000, releasedAt: '2026-10-07' },

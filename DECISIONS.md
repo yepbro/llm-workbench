@@ -376,3 +376,24 @@
   (D-006). If Z.AI then rejects `glm-5.3-flash` with a model-level
   error, switch the registry model id to `glm-5.3` — both ids passed auth
   identically in these probes. Diagnosis noted in `CHANGELOG.md`.
+
+## D-018 — Qwen3.8 Flash, Qwen3.7 Plus and Iceman Contributor dropped from the model catalog
+
+- **Context:** User decisions, not negotiable: remove `qwen3.8-flash` and
+  `qwen3.7-plus` from the list of available models; during the review
+  round the same request added `iceman-contributor-free`.
+- **Decision (branch `feat/remove-qwen-models`):** Deleted exactly those
+  three entries from the OpenCode Go block in `app/config/providers.ts`;
+  `qwen4-max` and every other model stay untouched. The OpenCode Go
+  catalog went from 21 to 18 models and the whole registry from 38 to 35
+  (Z.AI 1, OpenCode Go 18, OpenRouter 14, Ollama static fallback 2). No
+  dangling references: the only other mentions were the id-pinning test
+  in `tests/providers.test.ts` (updated) and the unreleased
+  "21 OpenCode Go models" count in `CHANGELOG.md` — the refresh bullet
+  keeps its own moment's 21, removals are noted by a separate Changed
+  bullet. The dedupe test is unaffected — the only cross-provider pair
+  remains Muse Ember 1.1. Persisted slots pointing at removed ids rebind
+  on the next load: `sanitizeSlots` resets them to the default Z.AI slot,
+  and the air-gapped path remaps the cloud slots onto the local Ollama
+  model (`useProviderStore.sanitizeSlots`) — no migration, per the
+  existing contract.

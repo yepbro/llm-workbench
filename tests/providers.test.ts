@@ -43,7 +43,6 @@ describe('config/providers', () => {
     expect(modelsForProvider('opencodego').map(m => m.id)).toEqual([
       'subq-savant-1.4-free',
       'muse-ember-1.1-free',
-      'iceman-contributor-free',
       'beam-contributor',
       'hy4-flash',
       'muse-spark-1.3-contributor',
@@ -51,8 +50,6 @@ describe('config/providers', () => {
       'deepseek-v4.1-flash',
       'mimo-v2.6-flash',
       'longcat-2.5',
-      'qwen3.8-flash',
-      'qwen3.7-plus',
       'gpt-6-luna',
       'minimax-m3.1-flash',
       'claude-haiku-5-5',
