@@ -477,3 +477,22 @@
   reaches the card) is possible future work, separate task. Also out of
   scope: reasoning-control options (`reasoning_effort`,
   `chat_template_kwargs`) and the `max_completion_tokens` fallback.
+
+## D-021 — Muse Spark 1.3 and 1.2 Contributor dropped from the model catalog
+
+- **Context:** User decision, not negotiable: remove
+  `muse-spark-1.3-contributor` and `muse-spark-1.2-contributor` from the
+  list of available models.
+- **Decision (branch `feat/remove-muse-spark`):** Deleted exactly those
+  two entries from the OpenCode Go block in `app/config/providers.ts`;
+  every other model stays untouched. The OpenCode Go catalog went from
+  18 to 16 models and the whole registry from 37 to 35 (Z.AI 1,
+  OpenCode Go 16, Cloud.ru Evolution 2, OpenRouter 14, Ollama static
+  fallback 2). No dangling references: the only other mentions were the
+  id-pinning test in `tests/providers.test.ts` (updated) and the
+  unreleased removal bullet in `CHANGELOG.md` (extended). The dedupe
+  test is unaffected — the only cross-provider pair remains
+  Muse Ember 1.1. Persisted slots pointing at the removed ids rebind on
+  the next load: `sanitizeSlots` resets them to the default Z.AI slot,
+  and the air-gapped path remaps the cloud slots onto the local Ollama
+  model — no migration, per the existing contract.

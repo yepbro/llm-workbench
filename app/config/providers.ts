@@ -82,8 +82,6 @@ export const PROVIDERS = [
       { id: 'muse-ember-1.1-free', label: 'Muse Ember 1.1 (free)', vendor: 'Meta', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_048_576, releasedAt: '2026-12-09' },
       { id: 'beam-contributor', label: 'Beam Contributor (free)', vendor: 'Reflection', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_048_576, releasedAt: '2026-12-01' },
       { id: 'hy4-flash', label: 'Hy4 Flash', vendor: 'Tencent', inputCostPer1M: 0.07, outputCostPer1M: 0.281, contextLength: 1_048_576, releasedAt: '2026-11-30' },
-      { id: 'muse-spark-1.3-contributor', label: 'Muse Spark 1.3 Contributor', vendor: 'Meta', inputCostPer1M: 0.1, outputCostPer1M: 0.2, contextLength: 1_048_576, releasedAt: '2026-09-02' },
-      { id: 'muse-spark-1.2-contributor', label: 'Muse Spark 1.2 Contributor', vendor: 'Meta', inputCostPer1M: 0.1, outputCostPer1M: 0.2, contextLength: 1_048_576, releasedAt: '2026-08-05' },
       { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash 1017', vendor: 'DeepSeek', inputCostPer1M: 0.15, outputCostPer1M: 0.6, contextLength: 1_000_000, releasedAt: '2026-10-17' },
       { id: 'mimo-v2.6-flash', label: 'MiMo-V2.6-Flash', vendor: 'Xiaomi (MiMo)', inputCostPer1M: 0.14, outputCostPer1M: 0.28, contextLength: 1_048_576, releasedAt: '2026-09-22' },
       { id: 'longcat-2.5', label: 'LongCat-2.5', vendor: 'Meituan (LongCat)', inputCostPer1M: 0.3, outputCostPer1M: 1.2, contextLength: 1_000_000, releasedAt: '2026-11-02' },

@@ -45,8 +45,6 @@ describe('config/providers', () => {
       'muse-ember-1.1-free',
       'beam-contributor',
       'hy4-flash',
-      'muse-spark-1.3-contributor',
-      'muse-spark-1.2-contributor',
       'deepseek-v4.1-flash',
       'mimo-v2.6-flash',
       'longcat-2.5',
