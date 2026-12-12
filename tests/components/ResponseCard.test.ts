@@ -6,6 +6,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import ResponseCard from '../../app/components/playground/ResponseCard.vue'
+import { usePromptStore } from '../../app/stores/usePromptStore'
 import type { ModelResponse } from '../../app/types/llm'
 
 const uiStubs = {
@@ -165,5 +166,52 @@ describe('ResponseCard chips', () => {
     expect(badges).toContain('In 100')
     expect(badges).toContain('Out 20')
     expect(badges.filter(t => t.startsWith('T ') || t.startsWith('Cache'))).toEqual([])
+  })
+})
+
+describe('ResponseCard retry', () => {
+  const retryButton = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.find('button[aria-label="Retry request"]')
+
+  it('renders the retry icon only on error cards', () => {
+    setActivePinia(createTestingPinia({ stubActions: false, createSpy: vi.fn }))
+    const wrapper = mount(ResponseCard, {
+      props: { response: makeResponse({ status: 'error', error: 'HTTP 500' }) },
+      global: { stubs: uiStubs },
+    })
+    expect(retryButton(wrapper).exists()).toBe(true)
+    expect(retryButton(wrapper).attributes('title')).toBe('Retry request')
+  })
+
+  it('hides the retry icon on done and streaming cards', () => {
+    setActivePinia(createTestingPinia({ stubActions: false, createSpy: vi.fn }))
+    for (const status of ['done', 'streaming', 'cancelled', 'idle'] as const) {
+      const wrapper = mount(ResponseCard, {
+        props: { response: makeResponse({ status }) },
+        global: { stubs: uiStubs },
+      })
+      expect(retryButton(wrapper).exists(), `status=${status}`).toBe(false)
+    }
+  })
+
+  it('emits retry with the slot id on click', async () => {
+    setActivePinia(createTestingPinia({ stubActions: false, createSpy: vi.fn }))
+    const wrapper = mount(ResponseCard, {
+      props: { response: makeResponse({ status: 'error', error: 'HTTP 500' }) },
+      global: { stubs: uiStubs },
+    })
+    await retryButton(wrapper).trigger('click')
+    expect(wrapper.emitted('retry')).toEqual([[{ slotId: 'slot-1' }]])
+  })
+
+  it('disables the retry icon while a run is in flight', () => {
+    setActivePinia(createTestingPinia({ stubActions: false, createSpy: vi.fn }))
+    const store = usePromptStore()
+    store.isRunning = true
+    const wrapper = mount(ResponseCard, {
+      props: { response: makeResponse({ status: 'error', error: 'HTTP 500' }) },
+      global: { stubs: uiStubs },
+    })
+    expect(retryButton(wrapper).attributes('disabled')).toBeDefined()
   })
 })

@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 llm-workbench contributors. SPDX-License-Identifier: MIT -->
 
 <script setup lang="ts">
-import { Check, Copy, Loader2 } from '@lucide/vue'
+import { Check, Copy, Loader2, RefreshCw } from '@lucide/vue'
 import type { ModelResponse } from '~/types/llm'
 import { findModel } from '~/config/providers'
 import { detectToolCalls, matchRegisteredTool } from '~/lib/toolCall'
@@ -11,6 +11,7 @@ const props = defineProps<{ response: ModelResponse }>()
 const emit = defineEmits<{
   continueWithTool: [payload: { slotId: string, toolName: string, mockResultJson: string, assistantContent: string }]
   continueWithMcp: [payload: { slotId: string, toolName: string, argumentsJson: string, assistantContent: string }]
+  retry: [payload: { slotId: string }]
 }>()
 
 const promptStore = usePromptStore()
@@ -112,6 +113,18 @@ const cacheShare = computed<{ percent: number, cachedTokens: number, denominator
       <div class="flex items-center gap-2 min-w-0">
         <span class="font-medium text-sm truncate">{{ model?.label ?? response.modelId }}</span>
         <UiBadge :variant="statusVariant">{{ response.status }}</UiBadge>
+        <UiButton
+          v-if="response.status === 'error'"
+          variant="ghost"
+          size="sm"
+          class="h-6 w-6 p-0"
+          title="Retry request"
+          aria-label="Retry request"
+          :disabled="promptStore.isRunning"
+          @click="emit('retry', { slotId: props.response.slotId })"
+        >
+          <RefreshCw class="h-3.5 w-3.5" />
+        </UiButton>
         <UiBadge
           v-if="response.assertionResults?.length"
           :variant="response.assertionResults.every(r => r.pass) ? 'success' : 'error'"

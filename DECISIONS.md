@@ -478,6 +478,37 @@
   scope: reasoning-control options (`reasoning_effort`,
   `chat_template_kwargs`) and the `max_completion_tokens` fallback.
 
+## D-022 — Per-slot retry for failed responses
+
+- **Context:** Provider calls occasionally fail; the user wants to
+  re-send the request for that one model without re-running the whole
+  compare set.
+- **Decision (branch `feat/slot-retry`):** ResponseCard shows a
+  `RefreshCw` icon next to the status badge only while
+  `response.status === 'error'`; clicking emits `retry` (slot id)
+  through ComparisonGrid to the page, which calls the new
+  `useCompareRunner.retrySlot`. Semantics: exactly the failed slot
+  re-streams once, against the interpolated prompts **as they are at
+  retry time** (not a snapshot of the original run); guards refuse to
+  run when a global run is in flight (`isRunning`), when the slot
+  status is not `error`, or when the slot/response is unknown — the
+  icon is disabled while running. The slot resets to a fresh response
+  through the same `createEmptyResponse` init path `runAll` uses (full
+  object swap — nothing from the failed attempt survives), then follows
+  the `continueWithTool` flow: `runSlotStream` →
+  `markInFlightAsCancelled` → assertion re-evaluation for that slot.
+  The stream call is guarded by try/catch/finally: a throw before
+  `onError` (e.g. request gating) marks the slot `error` again and
+  always releases `isRunning`, so the retry icon stays available.
+  Retry reuses the global `isRunning` flag (the inherited
+  `continueWithTool` pattern) — running a retry while `runAll` is in
+  flight is not supported by design, and vice versa.
+- **Non-goals:** the judge verdict is not re-computed on retry (the
+  failed card may end up done-without-judge until a full re-run);
+  history entries are never rewritten — the retry updates the live grid
+  only, and the stored history entry still reflects the original run;
+  bulk dataset rows have no retry.
+
 ## D-021 — Muse Spark 1.3 and 1.2 Contributor dropped from the model catalog
 
 - **Context:** User decision, not negotiable: remove

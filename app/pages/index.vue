@@ -21,6 +21,7 @@ const {
   runAll,
   continueWithTool,
   continueWithMcp,
+  retrySlot,
   runBulkDataset,
   stopAll,
   clearBulkResults,
@@ -186,6 +187,7 @@ const languages: { id: ExportLanguage, labelKey: string }[] = [
         :responses="promptStore.responses"
         @continue-with-tool="continueWithTool"
         @continue-with-mcp="continueWithMcp"
+        @retry="retrySlot"
       />
     </div>
 

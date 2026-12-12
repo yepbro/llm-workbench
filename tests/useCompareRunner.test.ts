@@ -519,4 +519,212 @@ describe('useCompareRunner', () => {
     expect(first?.temperature).toBe(0.15)
     expect(second?.temperature).toBe(0.7)
   })
+
+  describe('retrySlot', () => {
+    const failedResponse = () => ({
+      slotId: 'slot-1',
+      provider: 'zai' as const,
+      modelId: 'glm-5.3-flash',
+      content: '',
+      status: 'error' as const,
+      error: 'HTTP 500',
+      metrics: { latencyMs: 10, ttftMs: null, inputTokens: 1, outputTokens: 0, costUsd: 0 },
+    })
+
+    it('re-runs exactly the failed slot against the current prompts', async () => {
+      const providerStore = useProviderStore()
+      providerStore.selectedModels = [
+        { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' },
+        { slotId: 'slot-2', provider: 'openrouter', modelId: 'z-ai/glm-5.3-flash' },
+      ]
+      const promptStore = usePromptStore()
+      promptStore.systemPrompt = 'You are helpful'
+      promptStore.userPrompt = 'Hello {{topic}}'
+      promptStore.setVariable('topic', 'retry-check')
+      promptStore.setResponses([failedResponse(), {
+        slotId: 'slot-2',
+        provider: 'openrouter',
+        modelId: 'z-ai/glm-5.3-flash',
+        content: 'ok',
+        status: 'done',
+        metrics: { latencyMs: 10, ttftMs: 5, inputTokens: 1, outputTokens: 1, costUsd: 0 },
+      }])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(streamCompletion).toHaveBeenCalledTimes(1)
+      const req = streamCompletion.mock.calls[0]?.[0] as { model?: string, systemPrompt?: string, userPrompt?: string }
+      expect(req?.model).toBe('glm-5.3-flash')
+      expect(req?.systemPrompt).toBe('You are helpful')
+      expect(req?.userPrompt).toContain('retry-check')
+      // The failed response is replaced: status done, error cleared, fresh content.
+      const retried = promptStore.responses.find(r => r.slotId === 'slot-1')
+      expect(retried?.status).toBe('done')
+      expect(retried?.error).toBeUndefined()
+      expect(retried?.content).toBe('Hello')
+      // The untouched slot stays as-is.
+      expect(promptStore.responses.find(r => r.slotId === 'slot-2')?.content).toBe('ok')
+      expect(promptStore.isRunning).toBe(false)
+    })
+
+    it('re-evaluates assertions for the retried slot', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([failedResponse()])
+      promptStore.assertions = [{ id: 'a1', kind: 'forbiddenSubstring', substring: 'xyz', enabled: true }]
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(promptStore.responses[0]?.assertionResults?.[0]?.ruleId).toBe('a1')
+      expect(promptStore.responses[0]?.assertionResults?.[0]?.pass).toBe(true)
+    })
+
+    it('does not run while a global run is in flight', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([failedResponse()])
+      promptStore.isRunning = true
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(streamCompletion).not.toHaveBeenCalled()
+      expect(promptStore.responses[0]?.status).toBe('error')
+    })
+
+    it('does not run when the slot status is not error', async () => {
+      const promptStore = usePromptStore()
+      const ok = { ...failedResponse(), status: 'done' as const, error: undefined, content: 'ok' }
+      promptStore.setResponses([ok])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(streamCompletion).not.toHaveBeenCalled()
+      expect(promptStore.responses[0]?.content).toBe('ok')
+    })
+
+    it('does not run for an unknown slot id', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([failedResponse()])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'missing' })
+
+      expect(streamCompletion).not.toHaveBeenCalled()
+    })
+
+    it('marks the slot as error and releases isRunning when the stream throws', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([failedResponse()])
+      streamCompletion.mockImplementation(async () => {
+        throw new Error('Air-gapped mode disables the stream proxy')
+      })
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(promptStore.isRunning).toBe(false)
+      const failed = promptStore.responses[0]
+      expect(failed?.status).toBe('error')
+      expect(failed?.error).toBe('Air-gapped mode disables the stream proxy')
+
+      // The card is an error slot again — a second retry attempt works.
+      streamCompletion.mockImplementation(async (_req, handlers) => {
+        handlers.onChunk('recovered')
+        handlers.onDone()
+      })
+      await retrySlot({ slotId: 'slot-1' })
+      expect(streamCompletion).toHaveBeenCalledTimes(2)
+      expect(promptStore.responses[0]?.status).toBe('done')
+      expect(promptStore.responses[0]?.content).toBe('recovered')
+    })
+
+    it('never rewrites history — the entry stays from the original run', async () => {
+      const promptStore = usePromptStore()
+      const { runAll, retrySlot } = useCompareRunner()
+      await runAll()
+      expect(promptStore.history).toHaveLength(1)
+
+      promptStore.updateResponse('slot-1', { status: 'error', error: 'HTTP 500' })
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(promptStore.history).toHaveLength(1)
+      expect(promptStore.history[0]?.responses[0]?.status).toBe('done')
+    })
+
+    it('drops stale judge results and cache metrics from the failed attempt', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([{
+        ...failedResponse(),
+        judgeResult: {
+          overall: 1,
+          pass: false,
+          rationale: 'Stale verdict',
+          scores: [],
+          parseError: 'Judge call failed',
+          judgeModelId: 'glm-5.4',
+        },
+        metrics: { latencyMs: 10, ttftMs: null, inputTokens: 100, outputTokens: 0, costUsd: 0, cachedTokens: 87, promptTokens: 120 },
+      }])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      const retried = promptStore.responses[0]
+      expect(retried?.judgeResult).toBeUndefined()
+      expect(retried?.metrics.cachedTokens).toBeUndefined()
+      expect(retried?.metrics.promptTokens).toBeUndefined()
+    })
+
+    it('does not restart the judge for the retried slot', async () => {
+      streamCompletion
+        .mockImplementationOnce(async (_req, handlers) => {
+          handlers.onChunk('Candidate answer')
+          handlers.onDone()
+        })
+
+      const promptStore = usePromptStore()
+      promptStore.judge = {
+        enabled: true,
+        provider: 'zai',
+        modelId: 'glm-5.3-flash',
+        scale: 5,
+        passThreshold: 3,
+        rubrics: [{ id: 'r-test', name: 'Accuracy', description: 'Correctness', enabled: true }],
+      }
+      promptStore.setResponses([failedResponse()])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      // Exactly one stream call — the slot itself, no evaluator request.
+      expect(streamCompletion).toHaveBeenCalledTimes(1)
+      expect(promptStore.responses[0]?.judgeResult).toBeUndefined()
+    })
+
+    it('does not run when the card is done with a judge parse error', async () => {
+      const promptStore = usePromptStore()
+      promptStore.setResponses([{
+        ...failedResponse(),
+        status: 'done',
+        error: undefined,
+        content: 'ok',
+        judgeResult: {
+          overall: 1,
+          pass: false,
+          rationale: 'Unparsable',
+          scores: [],
+          parseError: 'Judge call failed',
+          judgeModelId: 'glm-5.4',
+        },
+      }])
+
+      const { retrySlot } = useCompareRunner()
+      await retrySlot({ slotId: 'slot-1' })
+
+      expect(streamCompletion).not.toHaveBeenCalled()
+      expect(promptStore.responses[0]?.content).toBe('ok')
+    })
+  })
 })

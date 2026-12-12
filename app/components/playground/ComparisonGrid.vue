@@ -7,6 +7,7 @@ defineProps<{ responses: ModelResponse[] }>()
 const emit = defineEmits<{
   continueWithTool: [payload: { slotId: string, toolName: string, mockResultJson: string, assistantContent: string }]
   continueWithMcp: [payload: { slotId: string, toolName: string, argumentsJson: string, assistantContent: string }]
+  retry: [payload: { slotId: string }]
 }>()
 
 const gridClass = computed(() => {
@@ -30,6 +31,7 @@ const gridClass = computed(() => {
         :response="response"
         @continue-with-tool="emit('continueWithTool', $event)"
         @continue-with-mcp="emit('continueWithMcp', $event)"
+        @retry="emit('retry', $event)"
       />
     </div>
     <PlaygroundResponseDiff :responses="responses" />

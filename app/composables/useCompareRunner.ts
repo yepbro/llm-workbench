@@ -446,6 +446,62 @@ export function useCompareRunner() {
     })
   }
 
+  /**
+   * Re-run a single failed slot against the prompts as they are right now.
+   * Only error slots retry, and only outside a global run; the judge
+   * verdict is not re-computed and history keeps the original run's entry.
+   */
+  async function retrySlot(payload: { slotId: string }) {
+    const slot = providerStore.selectedModels.find(s => s.slotId === payload.slotId)
+    const response = promptStore.responses.find(r => r.slotId === payload.slotId)
+    if (!slot || !response || promptStore.isRunning) return
+    if (response.status !== 'error') return
+
+    const prompts = {
+      systemPrompt: promptStore.interpolatedSystemPrompt,
+      userPrompt: promptStore.interpolatedUserMessage,
+    }
+
+    promptStore.isRunning = true
+    abortControllers.value = []
+    // Reset the slot through the same init path `runAll` uses; a full
+    // object swap means no leftover from the failed attempt survives
+    // (updateResponse merges patches and would keep cleared keys).
+    promptStore.setResponses(
+      promptStore.responses.map(r =>
+        r.slotId === slot.slotId
+          ? createEmptyResponse(slot.slotId, slot.provider, slot.modelId)
+          : r,
+      ),
+    )
+
+    try {
+      await runSlotStream(slot, prompts)
+      promptStore.setResponses(markInFlightAsCancelled(promptStore.responses))
+
+      if (promptStore.assertions.length) {
+        const updated = promptStore.responses.find(r => r.slotId === slot.slotId)
+        if (updated?.status === 'done') {
+          promptStore.updateResponse(updated.slotId, {
+            assertionResults: evaluateAssertions(promptStore.assertions, updated.content),
+          })
+        }
+      }
+    }
+    catch (err) {
+      // streamCompletion can throw before onError fires (e.g. request
+      // gating in useLLMStream) — surface the failure on the card so the
+      // retry icon stays available.
+      promptStore.updateResponse(slot.slotId, {
+        status: 'error',
+        error: err instanceof Error ? err.message : 'Retry failed',
+      })
+    }
+    finally {
+      promptStore.isRunning = false
+    }
+  }
+
   async function runBulkDataset(payload: { rows: Record<string, string>[], mapping: ColumnMapping }) {
     stopAll()
     bulkCancelled.value = false
@@ -559,6 +615,7 @@ export function useCompareRunner() {
     runAll,
     continueWithTool,
     continueWithMcp,
+    retrySlot,
     runBulkDataset,
     stopAll,
     clearBulkResults,
