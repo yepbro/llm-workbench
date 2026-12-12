@@ -397,3 +397,46 @@
   and the air-gapped path remaps the cloud slots onto the local Ollama
   model (`useProviderStore.sanitizeSlots`) — no migration, per the
   existing contract.
+
+## D-019 — Slot temperature and prompt-cache share shown on responses
+
+- **Context:** Comparing a model with itself needs the temperature that
+  was actually sent (slots may override the global default, D-010), and
+  cache-hit visibility was requested for providers that report prompt
+  cache tokens.
+- **Decision (branch `feat/response-temperature-cache`):** `ModelResponse`
+  carries the resolved `temperature` (clamped by `resolveGenerationParams`
+  — the same value `buildProviderRequest` sends; recorded by
+  `runSlotStream` on the store response, optional field so pre-existing
+  history renders untouched). `streamClient.readStream` normalizes
+  provider usage into a `ProviderPromptCache` via `extractPromptCache`
+  and reports it through a new optional `onUsage` callback;
+  `StreamMetrics` gains `cachedTokens` (absolute cache-hit count) and
+  `promptTokens` (the provider's real prompt tokens). Both usage shapes
+  are accepted — current Z.AI docs show the OpenAI-style
+  `usage.prompt_tokens_details.cached_tokens`, while the legacy
+  `usage.prompt_cache_hit_tokens` is checked first and wins when both
+  appear (still accepted for older payloads); Ollama/LM Studio have no cache
+  semantics → no cache fields, chip stays hidden. OpenAI-compatible
+  requests now send `stream_options: { include_usage: true }`
+  (previously nothing parsed usage at all, so nothing regressed;
+  providers without support are expected to ignore the option).
+  ResponseCard renders `T {{ value }}` when temperature is known and
+  `Cache {{ percent }}%` whenever the provider reported the cache field —
+  including an explicit `Cache 0%`, which Z.AI sends for uncached
+  prompts. The percent is approximate:
+  `min(100, round(cachedTokens / denominator * 100))` with the
+  provider's `promptTokens` as the denominator when reported and the
+  workbench-estimated `inputTokens` as fallback (the estimate can
+  undercount, hence the 100% clamp); the `title` tooltip shows the same
+  `cachedTokens/denominator` absolute. History persists the fields
+  through the existing whole-state persistence, and the backup scrubber
+  carries/clamps them (`scrubResponse`, `scrubMetrics`); legacy backups
+  and `.prompt` files are unchanged.
+- **Non-goals:** cost math stays flat-rate — cached tokens do not feed
+  the cost calculation (registry prices are flat per 1M; implementing
+  discounted cache pricing is a known limitation, not done here). The
+  provider's `promptTokens` never replaces the estimated `inputTokens`
+  for In/Out/cost aggregation — it only sharpens the cache-share
+  denominator. Judge calls flow through the same `runSlotStream` path
+  (default temperature) but render nowhere.

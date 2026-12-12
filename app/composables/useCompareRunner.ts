@@ -22,6 +22,7 @@ import { injectToolsIntoSystemPrompt } from '~/lib/mcp/signatures'
 import { buildToolFollowUpMessages, flattenMessagesForLegacyPrompt } from '~/lib/toolCall'
 import { findModel, type ModelConfig } from '~/config/providers'
 import { findJudgeModel } from '~/config/judgeModels'
+import { resolveGenerationParams } from '~/lib/generation'
 import { buildMetrics, createInitialMetrics } from '~/lib/streamMetrics'
 import { composeUserMessage, interpolateVariables } from '~/lib/variables'
 import type { JudgeAggregate, JudgeResult, ModelResponse, PromptVariables } from '~/types/llm'
@@ -90,7 +91,7 @@ export function useCompareRunner() {
       /** Pre-resolved catalog entry (e.g. judge models live outside the general pool). */
       model?: ModelConfig
     },
-  ): Promise<{ content: string, status: ModelResponse['status'], latencyMs: number, error?: string, costUsd: number }> {
+  ): Promise<{ content: string, status: ModelResponse['status'], latencyMs: number, error?: string, costUsd: number, temperature: number }> {
     const controller = new AbortController()
     abortControllers.value.push(controller)
     const startTime = performance.now()
@@ -104,13 +105,17 @@ export function useCompareRunner() {
     }
     const inputTokens = estimateTokens(promptsWithTools.systemPrompt + promptsWithTools.userPrompt)
     const model = options?.model ?? findModel(slot.modelId, slot.provider)
+    // The exact value the request carries (same resolve as buildProviderRequest).
+    const resolvedTemperature = resolveGenerationParams({
+      temperature: slot.temperature ?? promptStore.generation.temperature,
+    }).temperature
     const baseMetrics = createInitialMetrics(
       inputTokens,
       calculateCost(model, inputTokens, 0),
     )
 
     if (options?.updateStore !== false) {
-      promptStore.updateResponse(slot.slotId, { status: 'streaming' })
+      promptStore.updateResponse(slot.slotId, { status: 'streaming', temperature: resolvedTemperature })
     }
 
     await streamCompletion(
@@ -123,7 +128,7 @@ export function useCompareRunner() {
         ollamaUrl: providerStore.ollamaUrl,
         lmStudioUrl: providerStore.lmStudioUrl,
         sessionId: sessionIdFor(slot.slotId, options?.sessionId),
-        temperature: slot.temperature ?? promptStore.generation.temperature,
+        temperature: resolvedTemperature,
         maxTokens: promptStore.generation.maxTokens,
         mcpTools: mcpTools.length ? mcpTools : undefined,
       },
@@ -148,6 +153,20 @@ export function useCompareRunner() {
             if (!current) return
             promptStore.updateResponse(slot.slotId, {
               metrics: buildMetrics(current.metrics, { ttftMs }),
+            })
+          }
+        },
+        onUsage: (cache) => {
+          baseMetrics.cachedTokens = cache.cachedTokens
+          if (cache.promptTokens !== undefined) baseMetrics.promptTokens = cache.promptTokens
+          if (options?.updateStore !== false) {
+            const current = promptStore.responses.find(r => r.slotId === slot.slotId)
+            if (!current) return
+            promptStore.updateResponse(slot.slotId, {
+              metrics: buildMetrics(current.metrics, {
+                cachedTokens: cache.cachedTokens,
+                ...(cache.promptTokens !== undefined && { promptTokens: cache.promptTokens }),
+              }),
             })
           }
         },
@@ -205,6 +224,7 @@ export function useCompareRunner() {
       latencyMs: performance.now() - startTime,
       error: errorMessage,
       costUsd,
+      temperature: resolvedTemperature,
     }
   }
 

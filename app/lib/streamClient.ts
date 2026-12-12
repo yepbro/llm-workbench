@@ -12,12 +12,15 @@ import {
   type StreamFormat,
 } from '~/lib/streamProviders'
 import { validateStreamRequest } from '~/lib/validateStreamRequest'
+import { extractPromptCache, type ProviderPromptCache } from '~/lib/streamMetrics'
 
 export interface StreamCallbacks {
   onChunk: (text: string) => void
   onDone: () => void
   onError: (error: StreamError) => void
   onFirstToken?: (ttftMs: number) => void
+  /** Provider-reported prompt cache usage, whenever a chunk carries it. */
+  onUsage?: (cache: ProviderPromptCache) => void
 }
 
 export function resolveStreamEndpoint(streamProxyUrl: string): string | null {
@@ -91,6 +94,7 @@ export async function streamCompletionDirect(
         }
         callbacks.onChunk(text)
       },
+      onUsage: callbacks.onUsage,
       onDone: callbacks.onDone,
     })
   }
@@ -185,6 +189,7 @@ export async function streamCompletionViaProxy(
         }
         callbacks.onChunk(text)
       },
+      onUsage: callbacks.onUsage,
       onDone: callbacks.onDone,
     })
   }
@@ -203,10 +208,15 @@ async function readStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   format: StreamFormat,
   request: StreamRequest,
-  handlers: { onChunk: (text: string) => void, onDone: () => void },
+  handlers: { onChunk: (text: string) => void, onUsage?: (cache: ProviderPromptCache) => void, onDone: () => void },
 ): Promise<void> {
   const decoder = new TextDecoder()
   let buffer = ''
+
+  const emitUsage = (parsed: Record<string, unknown>) => {
+    const cache = extractPromptCache(parsed.usage)
+    if (cache) handlers.onUsage?.(cache)
+  }
 
   while (true) {
     const { done, value } = await reader.read()
@@ -224,6 +234,7 @@ async function readStream(
           const parsed = JSON.parse(line) as Record<string, unknown>
           const text = extractTextChunk(parsed, request.provider)
           if (text) handlers.onChunk(text)
+          emitUsage(parsed)
         }
         catch {
           // skip malformed chunks
@@ -244,6 +255,9 @@ async function readStream(
         const parsed = JSON.parse(data) as Record<string, unknown>
         const text = extractTextChunk(parsed, request.provider)
         if (text) handlers.onChunk(text)
+        // Usage rides its own final chunk (stream_options.include_usage)
+        // or the last content chunk, provider-dependent.
+        emitUsage(parsed)
       }
       catch {
         // skip malformed SSE chunks

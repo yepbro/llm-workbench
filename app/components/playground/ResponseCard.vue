@@ -89,6 +89,21 @@ const statusVariant = computed(() => {
     default: return 'secondary' as const
   }
 })
+
+/** Whole-percent cache share with a clamped, honest denominator; null hides the chip. */
+const cacheShare = computed<{ percent: number, cachedTokens: number, denominator: number } | null>(() => {
+  const { cachedTokens, promptTokens, inputTokens } = props.response.metrics
+  if (cachedTokens == null) return null
+  // Provider-reported prompt tokens are the honest denominator; the local
+  // estimate is only a fallback (it can undercount, hence the 100% clamp).
+  const denominator = promptTokens ?? inputTokens
+  if (denominator <= 0) return null
+  return {
+    percent: Math.min(100, Math.round((cachedTokens / denominator) * 100)),
+    cachedTokens,
+    denominator,
+  }
+})
 </script>
 
 <template>
@@ -121,8 +136,22 @@ const statusVariant = computed(() => {
       <UiBadge v-if="response.metrics.ttftMs" variant="secondary">
         TTFT {{ formatLatency(response.metrics.ttftMs) }}
       </UiBadge>
+      <UiBadge
+        v-if="response.temperature != null"
+        variant="secondary"
+        title="Temperature sent with this request"
+      >
+        T {{ response.temperature }}
+      </UiBadge>
       <UiBadge variant="secondary">In {{ response.metrics.inputTokens }}</UiBadge>
       <UiBadge variant="secondary">Out {{ response.metrics.outputTokens }}</UiBadge>
+      <UiBadge
+        v-if="cacheShare"
+        variant="secondary"
+        :title="`${cacheShare.cachedTokens}/${cacheShare.denominator} prompt tokens served from cache`"
+      >
+        Cache {{ cacheShare.percent }}%
+      </UiBadge>
       <UiBadge variant="secondary">{{ formatCost(response.metrics.costUsd) }}</UiBadge>
     </div>
 

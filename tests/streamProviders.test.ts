@@ -24,6 +24,7 @@ describe('streamProviders', () => {
       temperature: 0.2,
       max_tokens: 256,
       stream: true,
+      stream_options: { include_usage: true },
     })
   })
 
@@ -83,6 +84,8 @@ describe('streamProviders', () => {
       temperature: 0.9,
       num_predict: 128,
     })
+    // Ollama's native protocol has no stream_options / cache semantics.
+    expect(JSON.parse(req.body).stream_options).toBeUndefined()
   })
 
   it('attaches openai-style MCP tools to compatible providers', () => {

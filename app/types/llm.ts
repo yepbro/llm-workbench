@@ -20,6 +20,10 @@ export interface StreamMetrics {
   inputTokens: number
   outputTokens: number
   costUsd: number
+  /** Absolute prompt tokens served from cache, when the provider reports them. */
+  cachedTokens?: number
+  /** Provider-reported real prompt tokens; only sharpens the cache-share denominator, never replaces `inputTokens`. */
+  promptTokens?: number
 }
 
 export type StreamStatus = 'idle' | 'streaming' | 'done' | 'error' | 'cancelled'
@@ -41,6 +45,8 @@ export interface ModelResponse {
   content: string
   status: StreamStatus
   metrics: StreamMetrics
+  /** Resolved sampling temperature actually sent with the request (undefined on pre-existing history). */
+  temperature?: number
   error?: string
   assertionResults?: AssertionResult[]
   mcpInspection?: McpInspection

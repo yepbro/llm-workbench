@@ -96,6 +96,9 @@ export function buildProviderRequest(request: StreamRequest): ProviderRequest {
       temperature,
       max_tokens: maxTokens,
       stream: true,
+      // Ask OpenAI-compatible providers to append a usage chunk (prompt
+      // cache hits live there); providers without support ignore the option.
+      stream_options: { include_usage: true },
     }, request.mcpTools)),
     format: 'sse',
   }

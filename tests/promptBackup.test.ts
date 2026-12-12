@@ -48,6 +48,79 @@ const savedPrompt = (id: string, name: string): SavedPrompt => ({
 })
 
 describe('promptBackup', () => {
+  it('carries response temperature and cached tokens through export and import', () => {
+    const entry = historyEntry('h1')
+    entry.responses[0]!.provider = 'zai'
+    entry.responses[0]!.temperature = 1.2
+    entry.responses[0]!.metrics.cachedTokens = 87
+    entry.responses[0]!.metrics.promptTokens = 120
+
+    const json = serializePromptBackup(createPromptBackup([entry], []))
+    expect(json).toContain('"temperature": 1.2')
+    expect(json).toContain('"cachedTokens": 87')
+    expect(json).toContain('"promptTokens": 120')
+
+    const parsed = parsePromptBackup(json)
+    expect(parsed.history[0]?.responses[0]?.temperature).toBe(1.2)
+    expect(parsed.history[0]?.responses[0]?.metrics.cachedTokens).toBe(87)
+    expect(parsed.history[0]?.responses[0]?.metrics.promptTokens).toBe(120)
+  })
+
+  it('scrubs malformed temperature/cache values to undefined', () => {
+    const raw = {
+      version: PROMPT_BACKUP_VERSION,
+      history: [{
+        id: 'h1',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hello',
+        models: [],
+        responses: [{
+          slotId: 'slot-1',
+          provider: 'zai',
+          modelId: 'glm-5.3-flash',
+          content: 'Hi',
+          status: 'done',
+          temperature: 'hot',
+          metrics: { latencyMs: 1, ttftMs: null, inputTokens: 1, outputTokens: 1, costUsd: 0, cachedTokens: -3 },
+        }],
+        createdAt: '2026-09-16T10:00:00.000Z',
+      }],
+    }
+
+    const parsed = parsePromptBackup(JSON.stringify(raw))
+    const response = parsed.history[0]?.responses[0]
+    expect(response?.temperature).toBeUndefined()
+    expect(response?.metrics.cachedTokens).toBeUndefined()
+  })
+
+  it('imports a legacy backup without the new fields without crashing', () => {
+    const legacy = {
+      version: PROMPT_BACKUP_VERSION,
+      history: [{
+        id: 'h1',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hello',
+        models: [{ slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash' }],
+        responses: [{
+          slotId: 'slot-1',
+          provider: 'zai',
+          modelId: 'glm-5.3-flash',
+          content: 'Hi',
+          status: 'done',
+          metrics: { latencyMs: 10, ttftMs: 2, inputTokens: 1, outputTokens: 1, costUsd: 0 },
+        }],
+        createdAt: '2026-09-16T10:00:00.000Z',
+      }],
+      savedPrompts: [],
+    }
+
+    const parsed = parsePromptBackup(JSON.stringify(legacy))
+    const response = parsed.history[0]?.responses[0]
+    expect(response?.temperature).toBeUndefined()
+    expect(response?.metrics.cachedTokens).toBeUndefined()
+    expect(response?.metrics.inputTokens).toBe(1)
+  })
+
   it('serializes a versioned backup and strips secret variables', () => {
     const payload = createPromptBackup(
       [historyEntry('h1')],

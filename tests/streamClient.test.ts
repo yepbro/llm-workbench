@@ -8,6 +8,7 @@ import {
   streamCompletionDirect,
   streamCompletionViaProxy,
 } from '../app/lib/streamClient'
+import type { ProviderPromptCache } from '../app/lib/streamMetrics'
 import type { StreamRequest } from '../app/types/llm'
 import { installOfflineFetchGuard } from './offlineFetch'
 
@@ -29,10 +30,12 @@ function collectCallbacks() {
     done: false,
     error: null as StreamError | null,
     ttft: null as number | null,
+    usage: [] as ProviderPromptCache[],
     onChunk: (text: string) => { collect.chunks.push(text) },
     onDone: () => { collect.done = true },
     onError: (error: StreamError) => { collect.error = error },
     onFirstToken: (ttftMs: number) => { collect.ttft = ttftMs },
+    onUsage: (cache: ProviderPromptCache) => { collect.usage.push(cache) },
   }
   return collect
 }
@@ -99,6 +102,73 @@ describe('streamClient', () => {
     expect(callbacks.chunks.join('')).toBe('Hi there')
     expect(callbacks.done).toBe(true)
     expect(callbacks.error).toBeNull()
+  })
+
+  it('surfaces OpenAI-style usage cache hits via onUsage', async () => {
+    const callbacks = collectCallbacks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      textStream([
+        'data: {"choices":[{"delta":{"content":"Hi"}}]}\n',
+        'data: {"choices":[],"usage":{"prompt_tokens":120,"prompt_tokens_details":{"cached_tokens":87}}}\n',
+        'data: [DONE]\n',
+      ]),
+      { status: 200 },
+    )))
+
+    await streamCompletionDirect(openaiRequest, callbacks)
+
+    expect(callbacks.chunks.join('')).toBe('Hi')
+    expect(callbacks.usage).toEqual([{ cachedTokens: 87, promptTokens: 120 }])
+  })
+
+  it('surfaces Z.AI usage cache hits via onUsage', async () => {
+    const callbacks = collectCallbacks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      textStream([
+        'data: {"choices":[{"delta":{"content":"Hi"}}],"usage":{"prompt_tokens":500,"prompt_cache_hit_tokens":384}}\n',
+        'data: [DONE]\n',
+      ]),
+      { status: 200 },
+    )))
+
+    await streamCompletionDirect(openaiRequest, callbacks)
+
+    expect(callbacks.usage).toEqual([{ cachedTokens: 384, promptTokens: 500 }])
+  })
+
+  it('surfaces usage cache hits through the proxy path too', async () => {
+    const callbacks = collectCallbacks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      textStream([
+        'data: {"choices":[{"delta":{"content":"Proxy"}}]}\n',
+        'data: {"choices":[],"usage":{"prompt_tokens":120,"prompt_tokens_details":{"cached_tokens":87}}}\n',
+        'data: [DONE]\n',
+      ]),
+      { status: 200 },
+    )))
+
+    await streamCompletionViaProxy('/api/stream', openaiRequest, callbacks)
+
+    expect(callbacks.chunks.join('')).toBe('Proxy')
+    expect(callbacks.usage).toEqual([{ cachedTokens: 87, promptTokens: 120 }])
+    expect(callbacks.done).toBe(true)
+    expect(callbacks.error).toBeNull()
+  })
+
+  it('never calls onUsage without provider cache semantics', async () => {
+    const callbacks = collectCallbacks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      textStream([
+        '{"message":{"content":"Hi"}}\n',
+        '{"message":{"content":" there"},"done":true,"prompt_eval_count":9,"eval_count":7}\n',
+      ]),
+      { status: 200 },
+    )))
+
+    await streamCompletionDirect(ollamaRequest, callbacks)
+
+    expect(callbacks.chunks.join('')).toBe('Hi there')
+    expect(callbacks.usage).toEqual([])
   })
 
   it('forwards HTTP errors to onError', async () => {

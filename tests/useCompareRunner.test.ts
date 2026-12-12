@@ -70,6 +70,77 @@ describe('useCompareRunner', () => {
     expect(response?.metrics.costUsd).toBeCloseTo(expected, 10)
   })
 
+  it('records the resolved temperature on the response (global default path)', async () => {
+    const promptStore = usePromptStore()
+    promptStore.generation = { temperature: 0.25, maxTokens: 300 }
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    expect(promptStore.responses[0]?.temperature).toBe(0.25)
+  })
+
+  it('records the slot temperature override over the global default', async () => {
+    const providerStore = useProviderStore()
+    providerStore.selectedModels = [
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 1.3 },
+    ]
+    const promptStore = usePromptStore()
+    promptStore.generation = { temperature: 0.25, maxTokens: 300 }
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    expect(promptStore.responses[0]?.temperature).toBe(1.3)
+    expect(streamCompletion.mock.calls[0]?.[0]).toMatchObject({ temperature: 1.3 })
+  })
+
+  it('clamps an out-of-range slot override to the resolved request value', async () => {
+    const providerStore = useProviderStore()
+    providerStore.selectedModels = [
+      { slotId: 'slot-1', provider: 'zai', modelId: 'glm-5.3-flash', temperature: 9 },
+    ]
+    const promptStore = usePromptStore()
+
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    expect(streamCompletion.mock.calls[0]?.[0]).toMatchObject({ temperature: 2 })
+    expect(promptStore.responses[0]?.temperature).toBe(2)
+  })
+
+  it('carries provider-reported cache hits onto the response metrics', async () => {
+    streamCompletion.mockImplementation(async (_req, handlers) => {
+      handlers.onChunk('Hello')
+      handlers.onUsage({ cachedTokens: 87, promptTokens: 120 })
+      handlers.onDone()
+    })
+
+    const promptStore = usePromptStore()
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    expect(promptStore.responses[0]?.metrics.cachedTokens).toBe(87)
+    expect(promptStore.responses[0]?.metrics.promptTokens).toBe(120)
+    // The provider's real prompt tokens never replace the estimated inputTokens.
+    expect(promptStore.responses[0]?.metrics.inputTokens).toBeGreaterThan(0)
+  })
+
+  it('keeps the earlier promptTokens when a later usage omits it', async () => {
+    streamCompletion.mockImplementation(async (_req, handlers) => {
+      handlers.onChunk('Hello')
+      handlers.onUsage({ cachedTokens: 87, promptTokens: 120 })
+      handlers.onUsage({ cachedTokens: 90 })
+      handlers.onDone()
+    })
+
+    const promptStore = usePromptStore()
+    const { runAll } = useCompareRunner()
+    await runAll()
+
+    expect(promptStore.responses[0]?.metrics.cachedTokens).toBe(90)
+    expect(promptStore.responses[0]?.metrics.promptTokens).toBe(120)
+  })
+
   it('stopAll aborts in-flight streaming', async () => {
     let release!: () => void
     streamCompletion.mockImplementation((_req, _handlers, signal?: AbortSignal) => new Promise<void>((resolve) => {

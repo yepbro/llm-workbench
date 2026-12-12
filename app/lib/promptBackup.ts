@@ -89,6 +89,12 @@ function scrubMetrics(raw: unknown): StreamMetrics {
     inputTokens: typeof metrics.inputTokens === 'number' ? metrics.inputTokens : 0,
     outputTokens: typeof metrics.outputTokens === 'number' ? metrics.outputTokens : 0,
     costUsd: typeof metrics.costUsd === 'number' ? metrics.costUsd : 0,
+    cachedTokens: typeof metrics.cachedTokens === 'number' && Number.isFinite(metrics.cachedTokens) && metrics.cachedTokens >= 0
+      ? metrics.cachedTokens
+      : undefined,
+    promptTokens: typeof metrics.promptTokens === 'number' && Number.isFinite(metrics.promptTokens) && metrics.promptTokens >= 0
+      ? metrics.promptTokens
+      : undefined,
   }
 }
 
@@ -125,6 +131,9 @@ function scrubResponse(raw: unknown): ModelResponse | null {
     content: typeof item.content === 'string' ? item.content : '',
     status,
     metrics: scrubMetrics(item.metrics),
+    temperature: typeof item.temperature === 'number' && Number.isFinite(item.temperature)
+      ? resolveGenerationParams({ temperature: item.temperature }).temperature
+      : undefined,
     error: typeof item.error === 'string' ? item.error : undefined,
     assertionResults: scrubAssertionResults(item.assertionResults),
   }
