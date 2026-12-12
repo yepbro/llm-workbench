@@ -305,3 +305,35 @@
   User Data bullet aligned with the tagged composition.
 - **Checks (at merge):** lint, typecheck, 386/386 unit tests green (also
   under the offline deny-all-fetch proof).
+
+## D-015 — Worktree bootstrap script for parallel agent work
+
+- **Context:** Agent tasks run in git worktrees (one per task), but a fresh
+  worktree misses the `.gitignore`d pieces: `node_modules`, `.env`. The main
+  checkout keeps its own dev server, `:3000` is occupied by another project's
+  container (D-002), and parallel worktrees must not share Vite/Nuxt caches.
+- **Decision (branch `feat/worktree-bootstrap`):** `scripts/worktree.sh`
+  (Linux; git ≥ 2.31, `setsid`, `curl`) — idempotent bootstrap and dev-server
+  control (`up`/`setup`/`dev`/`stop`/`status`), run from inside the worktree
+  (any subdirectory — the script chdirs to the worktree root). Deps:
+  `npm ci --prefer-offline` only when the `package-lock.json` sha256 changes
+  (marker `node_modules/.lockfile-sha`); chosen over symlinking the main
+  checkout's `node_modules`, which would share Vite optimize caches across
+  concurrent dev servers. `.env` is copied once per worktree from the main
+  checkout (user choice: independent copies, not a symlink); fallback
+  `.env.example`. Node >= 24 enforced via nvm (`WORKBENCH_NODE_VERSION`
+  overrides, per D-002). Dev ports: deterministic per worktree — sha256 of
+  the worktree path picks the starting offset in 3100–3999, probing wraps
+  within the range for a free port. The server starts with `--strictPort`
+  (review finding P1-1: nuxi otherwise silently moves a busy port to its own
+  3000–3100 fallback) and readiness is declared only on an exact HTTP 200
+  cross-checked against `.nuxt/nuxt.lock` (the lock pid must belong to our
+  process group — review P1-2). Runtime info (`pid`/`port`/`url`) in
+  `logs/dev-server.json`, startup log appended to `logs/dev-server.log`
+  (`logs/` is already gitignored); all `dev` failure paths and `stop` clean
+  the runtime record and terminate the group, so no orphan holds the port
+  (review P2-2/P2-3). `stop`/`dev` signal a group only when a member runs
+  with CWD inside this worktree — a stale record with a reused pid can never
+  kill a foreign process (review P1-3). Playwright browsers stay in the
+  shared OS cache (D-003). Project-level bootstrap rules documented in a new
+  project `AGENTS.md`.
