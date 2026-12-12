@@ -12,6 +12,9 @@ rationale live in `DECISIONS.md`.
 - `develop` is the own-version mainline (D-005): feature branches are cut
   from it; one commit per task; conventional messages (`feat: ...`), no
   task-board ids. Never commit own work to `main`.
+- Merge completed tasks into `develop` automatically (rebase in the
+  worktree, then `git merge --ff-only`) once the review round passes —
+  no user command needed. Push only on explicit request.
 
 ## Worktree bootstrap
 
