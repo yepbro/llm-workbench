@@ -4,7 +4,7 @@ What this project intends to do (and not do) after **v1.0.0**. Updated with rele
 
 ## Shipped in 1.0
 
-- Local-first Compare with a committed provider registry (Z.AI, OpenCode Go, OpenRouter, Ollama, LM Studio), parallel runs, metrics, history, and `.prompt` files
+- Local-first Compare with a committed provider registry (Z.AI, OpenCode Go, OpenRouter, Cloud.ru Evolution, Ollama, LM Studio), parallel runs, metrics, history, and `.prompt` files
 - MCP tools, LLM-as-a-Judge, and SDK / Vercel AI / LangChain export snippets
 - OpenSSF-oriented CI: coverage floors, DCO, commitlint, Scorecard, offline unit proof
 

@@ -63,6 +63,9 @@ describe('lib/exporters', () => {
     else if (provider === 'openrouter') {
       expect(code).toContain('https://openrouter.ai/api/v1')
     }
+    else if (provider === 'cloudru') {
+      expect(code).toContain('https://foundation-models.api.cloud.ru/v1')
+    }
     else if (provider === 'ollama') {
       expect(code).toContain('http://localhost:11434/v1')
     }
@@ -93,6 +96,7 @@ describe('lib/exporters', () => {
         zai: '$ZAI_API_KEY',
         opencodego: '$OPENCODE_API_KEY',
         openrouter: '$OPENROUTER_API_KEY',
+        cloudru: '$CLOUDRU_API_KEY',
       }
       expect(code).toContain(envNames[provider]!)
     }

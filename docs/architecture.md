@@ -10,7 +10,7 @@ Browser (SPA, ssr: false)
     │  Provider keys  ── baked from .env at build time (__PROVIDER_KEYS__ define)
     │
     ├─ Production (static hosting)
-    │     └─ HTTPS fetch ──► Z.AI / OpenCode Go / OpenRouter / local Ollama / LM Studio
+    │     └─ HTTPS fetch ──► Z.AI / OpenCode Go / OpenRouter / Cloud.ru Evolution / local Ollama / LM Studio
     │     └─ HTTP/SSE MCP ──► user-configured MCP servers (no stdio)
     │
     └─ Dev / Docker / Node (`npm run dev` or `npm run build`)

@@ -8,7 +8,7 @@ import type { ProviderId } from '../../app/types/llm'
 
 describe('config/providers', () => {
   it('derives a literal ProviderId union from the registry', () => {
-    const ids: ProviderId[] = ['zai', 'opencodego', 'openrouter', 'lmstudio', 'ollama']
+    const ids: ProviderId[] = ['zai', 'opencodego', 'openrouter', 'cloudru', 'lmstudio', 'ollama']
     expect(ids).toEqual([...PROVIDER_IDS])
   })
 
@@ -75,6 +75,24 @@ describe('config/providers', () => {
       'baidu/ernie-5.5-flash-preview',
       'thinkingmachines/inkling-2-small',
       'tencent/hy4',
+    ])
+    expect(modelsForProvider('cloudru').map(m => m.id)).toEqual([
+      'GigaChat/GigaChat-4-708B-A41',
+      'GigaChat/GigaChat-4-37B-A3',
+    ])
+  })
+
+  it('pins the cloudru provider endpoint and the GigaChat model rows', () => {
+    expect(getProvider('cloudru')).toMatchObject({
+      label: 'Cloud.ru Evolution',
+      kind: 'openai-compatible',
+      baseUrl: 'https://foundation-models.api.cloud.ru/v1',
+      auth: 'bearer',
+      envKey: 'CLOUDRU_API_KEY',
+    })
+    expect(modelsForProvider('cloudru')).toEqual([
+      { id: 'GigaChat/GigaChat-4-708B-A41', label: 'GigaChat 4 708B A41', vendor: 'Sber (GigaChat)', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_000_000, releasedAt: '2026-11-26' },
+      { id: 'GigaChat/GigaChat-4-37B-A3', label: 'GigaChat 4 37B A3', vendor: 'Sber (GigaChat)', inputCostPer1M: 0.54, outputCostPer1M: 2.22, contextLength: 262_144, releasedAt: '2026-11-26' },
     ])
   })
 

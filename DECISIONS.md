@@ -440,3 +440,40 @@
   for In/Out/cost aggregation — it only sharpens the cache-share
   denominator. Judge calls flow through the same `runSlotStream` path
   (default temperature) but render nowhere.
+
+## D-020 — GigaChat 4 models via Cloud.ru Evolution provider
+
+- **Context:** User request to add both GigaChat 4 models. Data source:
+  the user's local opencode configuration
+  (`~/.config/opencode/opencode.jsonc`, provider `cloudru` — Cloud.ru
+  Evolution Foundation Models), verified by the user on 2026-12-09:
+  OpenAI-compatible endpoint
+  `https://foundation-models.api.cloud.ru/v1`, Bearer auth.
+- **Decision (branch `feat/gigachat-cloudru`):** New registry provider
+  `cloudru` ("Cloud.ru Evolution", openai-compatible, bearer,
+  `CLOUDRU_API_KEY` env key), placed after `openrouter` and before
+  `lmstudio`, with two models: `GigaChat/GigaChat-4-708B-A41`
+  (GigaChat 4 708B A41, free, 1M context) and
+  `GigaChat/GigaChat-4-37B-A3` (GigaChat 4 37B A3, 0.54/2.22 per 1M,
+  262k context), vendor `Sber (GigaChat)`. Catalog after: 37 models
+  (zai 1, opencodego 18, openrouter 14, cloudru 2, ollama static
+  fallback 2). The dedupe invariant holds — GigaChat labels are unique,
+  Muse Ember 1.1 remains the only cross-provider pair. Keys still ride
+  the build-time `__PROVIDER_KEYS__` define: `nuxt.config.ts` derives it
+  from the registry automatically; `vitest.config.ts` injects a test
+  key so `isProviderConfigured` works in unit tests.
+- **Known backend limitations (documented, not worked around here):**
+  both models stream reasoning in the `delta.reasoning` field — the
+  workbench stream parser reads only `delta.content`/`delta.tool_calls`,
+  so reasoning tokens are silently skipped and the final answer renders
+  as usual (no reasoning transcript on the card or in the chips).
+  The 708B backend ignores `max_tokens` (only `max_completion_tokens`
+  takes effect), so the workbench max-tokens limit does not apply to it;
+  37B behaviour is unconfirmed. The request format (`max_tokens`) is
+  intentionally unchanged in this task.
+- **Non-goals:** surfacing the reasoning streams the parser skips —
+  support for `delta.reasoning` in `extractTextChunk` (today it reads
+  only `delta.content`/`delta.tool_calls`, so GigaChat reasoning never
+  reaches the card) is possible future work, separate task. Also out of
+  scope: reasoning-control options (`reasoning_effort`,
+  `chat_template_kwargs`) and the `max_completion_tokens` fallback.

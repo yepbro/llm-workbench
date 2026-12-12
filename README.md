@@ -39,7 +39,7 @@ Local provider endpoints (Ollama, LM Studio), air-gapped mode, and the stream pr
 
 ## Features
 
-- **Local provider registry** — providers and models live in one committed file (`app/config/providers.ts`): Z.AI (GLM Coding Plan), OpenCode Go, OpenRouter, Ollama, and LM Studio; adding a provider is a ~10-line entry
+- **Local provider registry** — providers and models live in one committed file (`app/config/providers.ts`): Z.AI (GLM Coding Plan), OpenCode Go, OpenRouter, Cloud.ru Evolution (GigaChat), Ollama, and LM Studio; adding a provider is a ~10-line entry
 - **Local-first API keys** — keys come from `.env` at build time (gitignored); nothing is entered in the UI
 - **Parallel execution** — Compare up to 8 models side-by-side in a responsive grid
 - **Variable engine** — Use `{{variable_name}}` syntax with auto-generated input fields
@@ -83,6 +83,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `ZAI_API_KEY` | _(empty)_ | Z.AI GLM Coding Plan key ([z.ai](https://z.ai)). Coding-plan keys are separate from the standard model API keys. |
 | `OPENCODE_API_KEY` | _(empty)_ | OpenCode Go personal API key ([opencode.ai/console](https://opencode.ai/console)). |
 | `OPENROUTER_API_KEY` | _(empty)_ | OpenRouter key ([openrouter.ai/keys](https://openrouter.ai/keys)). |
+| `CLOUDRU_API_KEY` | _(empty)_ | Cloud.ru Evolution key for GigaChat models ([Cloud.ru Evolution](https://foundation-models.cloud.ru/)). |
 
 Provider keys are baked into the client bundle at build time from `.env`
 (gitignored). This is intentional for a local-first personal tool: never
@@ -119,7 +120,7 @@ CI also gates a clean-machine install via the `fresh` job (`npm run verify:fresh
 
 ### Configure providers
 
-1. Add your API keys to `.env` (`ZAI_API_KEY`, `OPENCODE_API_KEY`, `OPENROUTER_API_KEY`)
+1. Add your API keys to `.env` (`ZAI_API_KEY`, `OPENCODE_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDRU_API_KEY`)
 2. Restart `npm run dev` (or rebuild) so the keys are baked into the bundle
 3. Pick providers/models on the **Compare** page — the list comes from `app/config/providers.ts`
 4. Write your prompt with optional `{{variables}}`
@@ -152,6 +153,7 @@ The app is a **static SPA** (`ssr: false`) designed to run on GitHub Pages witho
 | **OpenRouter** | Works out of the box |
 | **Z.AI** | OpenAI-compatible endpoint; enable direct browser access or use the dev proxy if CORS blocks it |
 | **OpenCode Go** | Works — sends the required `x-opencode-session` header |
+| **Cloud.ru Evolution** | OpenAI-compatible endpoint; enable direct browser access or use the dev proxy if CORS blocks it |
 | **Ollama** | Local only — requires a running Ollama instance on your machine |
 | **LM Studio** | Local only — requires the LM Studio server with CORS enabled |
 

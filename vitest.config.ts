@@ -17,6 +17,7 @@ export default defineConfig({
       ZAI_API_KEY: 'test-zai-key',
       OPENCODE_API_KEY: 'test-go-key',
       OPENROUTER_API_KEY: 'test-or-key',
+      CLOUDRU_API_KEY: 'test-cloudru-key',
     }),
   },
   resolve: {

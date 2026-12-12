@@ -124,6 +124,22 @@ export const PROVIDERS = [
     ],
   },
   {
+    // Cloud.ru Evolution Foundation Models (GigaChat). Backend quirks (see
+    // DECISIONS.md D-020): reasoning streams in `delta.reasoning` (not
+    // rendered by the workbench parser) and the 708B model ignores
+    // `max_tokens` — only `max_completion_tokens` takes effect.
+    id: 'cloudru',
+    label: 'Cloud.ru Evolution',
+    kind: 'openai-compatible',
+    baseUrl: 'https://foundation-models.api.cloud.ru/v1',
+    auth: 'bearer',
+    envKey: 'CLOUDRU_API_KEY',
+    models: [
+      { id: 'GigaChat/GigaChat-4-708B-A41', label: 'GigaChat 4 708B A41', vendor: 'Sber (GigaChat)', inputCostPer1M: 0, outputCostPer1M: 0, contextLength: 1_000_000, releasedAt: '2026-11-26' },
+      { id: 'GigaChat/GigaChat-4-37B-A3', label: 'GigaChat 4 37B A3', vendor: 'Sber (GigaChat)', inputCostPer1M: 0.54, outputCostPer1M: 2.22, contextLength: 262_144, releasedAt: '2026-11-26' },
+    ],
+  },
+  {
     id: 'lmstudio',
     label: 'LM Studio',
     kind: 'openai-compatible',
